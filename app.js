@@ -192,11 +192,18 @@ function renderSide() {
 }
 // Grupos de listas (como en To Do): son personales, se guardan en los ajustes de cada persona.
 const groups = () => (S.settings.groups ||= []), lgOf = id => (S.settings.listGroup ||= {})[id];
+const GSORT = [['', 'orden manual'], ['name', 'nombre A-Z'], ['done', 'más completadas primero'], ['todo', 'menos completadas primero'], ['pend', 'más pendientes primero']];
+const pctOf = l => { const a = S.tasks.filter(t => t.listId === l.id); return a.length ? a.filter(t => t.done).length / a.length : 0; };
+function gSorted(ls, k) {
+  if (!k) return ls;
+  const c = { name: (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), done: (a, b) => pctOf(b) - pctOf(a), todo: (a, b) => pctOf(a) - pctOf(b), pend: (a, b) => S.tasks.filter(t => t.listId === b.id && !t.done).length - S.tasks.filter(t => t.listId === a.id && !t.done).length }[k];
+  return [...ls].sort(c);
+}
 function listsSide(nav) {
   const lone = S.lists.filter(l => !groups().some(g => g.id === lgOf(l.id)));
   return lone.map(l => nav('list:' + l.id, l.emoji || '☰', l.name)).join('') + groups().map(g => {
-    const ls = S.lists.filter(l => lgOf(l.id) === g.id), n = ls.reduce((a, l) => a + count('list:' + l.id), 0);
-    return `<div class="grp ${g.open ? 'open' : ''}" data-g="${g.id}"><div class="nav gh" role="button" data-act="grpToggle"><span class="ic">${g.open ? '▾' : '▸'}</span><span class="nm">${esc(g.name)} (${ls.length})</span><span class="ct">${n || ''}</span><button class="x" data-act="grpRen" title="Cambiar nombre">✎</button><button class="x" data-act="grpDel" title="Quitar grupo (las listas se quedan)">✕</button></div>${g.open ? `<div class="gl">${ls.map(l => nav('list:' + l.id, l.emoji || '☰', l.name)).join('') || '<div class="hint gEmpty">Vacío: edita una lista y elige este grupo</div>'}</div>` : ''}</div>`;
+    const ls = gSorted(S.lists.filter(l => lgOf(l.id) === g.id), g.sort), n = ls.reduce((a, l) => a + count('list:' + l.id), 0);
+    return `<div class="grp ${g.open ? 'open' : ''}" data-g="${g.id}"><div class="nav gh" role="button" data-act="grpToggle"><span class="ic">${g.open ? '▾' : '▸'}</span><span class="nm">${esc(g.name)} (${ls.length})</span><span class="ct">${n || ''}</span><button class="x" data-act="grpSort" title="Ordenar listas: ${GSORT.find(x => x[0] === (g.sort || ''))[1]} (pulsa para cambiar)">${g.sort ? '⇅' : '↕'}</button><button class="x" data-act="grpRen" title="Cambiar nombre">✎</button><button class="x" data-act="grpDel" title="Quitar grupo (las listas se quedan)">✕</button></div>${g.open ? `<div class="gl">${ls.map(l => nav('list:' + l.id, l.emoji || '☰', l.name)).join('') || '<div class="hint gEmpty">Vacío: edita una lista y elige este grupo</div>'}</div>` : ''}</div>`;
   }).join('');
 }
 // Filtros dentro de una vista o lista (no se guardan: son de esta sesión).
@@ -405,6 +412,7 @@ document.addEventListener('click', async e => {
     case 'newList': openListDlg(); break;
     case 'grpNew': { const n = (prompt('Nombre del grupo') || '').trim(); if (n) { groups().push({ id: uid(), name: n, open: true }); save(); renderSide(); } break; }
     case 'grpToggle': { const g = groups().find(x => x.id === b.closest('.grp').dataset.g); g.open = !g.open; save(); renderSide(); break; }
+    case 'grpSort': { e.stopPropagation(); const g = groups().find(x => x.id === b.closest('.grp').dataset.g), i = GSORT.findIndex(x => x[0] === (g.sort || '')); g.sort = GSORT[(i + 1) % GSORT.length][0]; save(); renderSide(); toast('Orden del grupo: ' + GSORT.find(x => x[0] === g.sort)[1]); break; }
     case 'grpRen': { e.stopPropagation(); const g = groups().find(x => x.id === b.closest('.grp').dataset.g), n = (prompt('Nombre del grupo', g.name) || '').trim(); if (n) { g.name = n; save(); renderSide(); } break; }
     case 'grpDel': { e.stopPropagation(); const id = b.closest('.grp').dataset.g; if (confirm('¿Quitar el grupo? Las listas no se borran.')) { S.settings.groups = groups().filter(x => x.id !== id); Object.keys(S.settings.listGroup || {}).forEach(k => { if (S.settings.listGroup[k] === id) delete S.settings.listGroup[k]; }); save(); renderSide(); } break; }
     case 'editList': ui.menu = null; openListDlg(L(ui.view.slice(5))); break;
