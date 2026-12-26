@@ -392,7 +392,7 @@ document.addEventListener('click', async e => {
     case 'phToggle': ui.noPh = !ui.noPh; localStorage.setItem('todo.noph', ui.noPh ? '1' : '0'); renderMain(); break;
     case 'phOpen': { const lid = ui.view.slice(5), k = lid + ':' + b.dataset.i, cur = (ui.phOpen ||= {})[k] ?? (+b.dataset.i === faseInfo(L(lid)).fase); ui.phOpen[k] = !cur; renderMain(); break; }
     case 'phGo': { (ui.phOpen ||= {})[ui.view.slice(5) + ':' + b.dataset.i] = true; renderMain(); document.getElementById('ph' + b.dataset.i)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
-    case 'view': ui.view = b.dataset.v; ui.menu = null; ui.sugg = false; ui.q = ''; document.body.classList.remove('side'); render(); break;
+    case 'view': ui.view = b.dataset.v; ui.sel = null; ui.menu = null; ui.sugg = false; ui.q = ''; document.body.classList.remove('side'); render(); break;
     case 'burger': if (innerWidth > 860) { document.body.classList.remove('noside'); localStorage.removeItem('todo.noside'); } else document.body.classList.add('side'); break;
     case 'sideHide': document.body.classList.add('noside'); localStorage.setItem('todo.noside', '1'); break;
     case 'toggle': e.stopPropagation(); toggleDone(t); break;
