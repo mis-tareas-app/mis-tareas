@@ -9,7 +9,7 @@ webpush.setVapidDetails('https://mis-tareas-app.github.io/mis-tareas/', PUB, VAP
 const rpc = async (fn, body) => {
   const r = await fetch(`${URL_}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_clave: CLAVE, ...body }) });
   if (!r.ok) throw new Error(fn + ' ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  return r.json();
+  const t = await r.text(); return t ? JSON.parse(t) : null;
 };
 const d = await rpc('push_pendientes', {});
 const porUser = {}, porMail = {};
