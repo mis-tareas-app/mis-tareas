@@ -151,7 +151,7 @@ $('#msFile').onchange = async e => {
   catch (er) { $('#msStatus').textContent = 'No se pudo importar: ' + er.message; }
 };
 async function msImport() {
-  if (!window.TODO_CONFIG?.msClientId) return $('#msFile').click();
+  if (!window.TODO_CONFIG?.msClientId) { $('#msStatus').textContent = 'Elige el archivo .json que se creó con «exportar_todo.py» (todo-personal.json o el de trabajo). No se duplican las tareas que ya estén.'; return $('#msFile').click(); }
   const st = $('#msStatus'); st.textContent = 'Abriendo Microsoft…';
   try {
     const tok = await msLogin(), tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
