@@ -277,7 +277,7 @@ function renderMain() {
   if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
   const menus = {
     sort: SORTS.map(s => `<button class="${sortKey === s[0] ? 'on' : ''}" data-act="sort" data-k="${s[0]}">${sortKey === s[0] ? '✓ ' : ''}${s[1]}</button>`).join(''),
-    list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button><button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
+    list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button>${list && typeof faseInfo === 'function' && faseInfo(list) ? '<button data-act="newSuple">📋 Nueva supletoria con este modelo</button>' : ''}<button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
   };
   const tools = `<div class="tools">${v === 'myday' ? `<button data-act="sugg">💡 Sugerencias</button>` : ''}${secOk ? `<button data-act="secView">${ui.noSec ? '▤ Por secciones' : '☰ Todas'}</button>` : ''}${phOk ? `<button data-act="phToggle">${ui.noPh ? '▤ Por fases' : '☰ Lista plana'}</button>` : ''}<button data-act="fltToggle" class="${fltN(v) ? 'on' : ''}">⚲ Filtrar${fltN(v) ? ` (${fltN(v)})` : ''}</button><button data-act="menu" data-m="sort">⇅ Ordenar</button>${list ? '<button data-act="menu" data-m="list">⋯</button>' : ''}${ui.menu ? `<div class="menu">${menus[ui.menu]}</div>` : ''}</div>`;
   let body = '';
@@ -420,6 +420,11 @@ document.addEventListener('click', async e => {
     case 'dupList': { const l = L(ui.view.slice(5)), n = { ...l, id: uid(), name: l.name + ' (copia)' }; S.lists.push(n);
       S.tasks.filter(x => x.listId === l.id).forEach(x => S.tasks.push({ ...x, id: uid(), listId: n.id, done: false, gcalId: '', attachments: [], steps: x.steps.map(s => ({ ...s, id: uid(), done: false })), created: Date.now() }));
       ui.view = 'list:' + n.id; ui.menu = null; save(); render(); break; }
+    case 'newSuple': { const l = L(ui.view.slice(5)), name = (prompt('Nombre de la nueva supletoria (se copian todas las tareas A…K y sus pasos, sin fechas y sin marcar):') || '').trim(); ui.menu = null; if (!name) { renderMain(); break; }
+      const n = { id: uid(), name, emoji: l.emoji || '', color: l.color, bg: l.bg || 'none' }; S.lists.push(n);
+      if (lgOf(l.id)) S.settings.listGroup[n.id] = lgOf(l.id);
+      S.tasks.filter(x => x.listId === l.id).forEach(x => S.tasks.push(baseTask({ title: x.title, listId: n.id, note: x.note, important: x.important, order: x.order, sec: x.sec, tags: [...(x.tags || [])], steps: x.steps.map(st => ({ id: uid(), t: st.t, done: false })) })));
+      ui.view = 'list:' + n.id; ui.sel = null; save(); render(); toast('Supletoria creada con ' + S.tasks.filter(x => x.listId === n.id).length + ' tareas'); break; }
     case 'clearDone': S.tasks.filter(x => x.done && viewTasks(ui.view).includes(x)).forEach(x => delTask(x)); ui.menu = null; render(); break;
     case 'delList': { const l = L(ui.view.slice(5)), leave = cloud.on && l.owner !== cloud.meId; if (confirm(leave ? `¿Salir de la lista "${l.name}"?` : `¿Eliminar la lista "${l.name}" y todas sus tareas?`)) { if (leave) S.tasks = S.tasks.filter(x => x.listId !== l.id); else S.tasks.filter(x => x.listId === l.id).forEach(delTask); S.lists = S.lists.filter(x => x !== l); ui.view = 'myday'; ui.menu = null; save(); render(); } break; }
     case 'closeDlg': e.target.closest('dialog').close(); break;
