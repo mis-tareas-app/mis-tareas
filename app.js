@@ -176,6 +176,7 @@ function delTask(t) {
 /* ===== render ===== */
 function applyTheme() {
   document.documentElement.dataset.theme = S.settings.theme;
+  document.documentElement.dataset.style = S.settings.style || '';
   document.documentElement.style.setProperty('--accent-base', S.settings.accent);
 }
 function count(v) { return viewTasks(v).filter(t => !t.done).length; }
@@ -572,7 +573,7 @@ $('#listForm').addEventListener('submit', () => {
 
 /* ===== ajustes ===== */
 function openSettings() {
-  const s = S.settings; $('#sTheme').value = s.theme; $('#sClient').value = gcid(); $('#sCal').value = s.calId; $('#sSync').checked = s.autoSync;
+  const s = S.settings; $('#sTheme').value = s.theme; $('#sStyle').value = s.style || ''; $('#sClient').value = gcid(); $('#sCal').value = s.calId; $('#sSync').checked = s.autoSync;
   const draw = () => swatches($('#sAccents'), COLORS.map(c => [c, c, c]), s.accent, ''); draw();
   $('#sAccents').onclick = e => { const b = e.target.closest('.sw'); if (b) { s.accent = b.dataset.val; save(); applyTheme(); draw(); } };
   const drawBg = () => swatches($('#sBgs'), BGS, s.appBg || 'none', 'bg'); drawBg();
@@ -580,6 +581,7 @@ function openSettings() {
   $('#sBgC').value = /^#/.test(s.appBg || '') ? s.appBg : '#dcebfa'; $('#sBgC').oninput = e => { s.appBg = e.target.value; save(); renderMain(); drawBg(); };
   gStatus(); $('#setDlg').showModal();
 }
+$('#sStyle').onchange = e => { S.settings.style = e.target.value; save(); applyTheme(); };
 $('#sTheme').onchange = e => { S.settings.theme = e.target.value; save(); applyTheme(); };
 $('#sClient').onchange = e => { S.settings.clientId = e.target.value.trim(); S.settings.gConnected = false; gTokenClient = null; save(); gStatus(); };
 $('#sCal').onchange = e => { S.settings.calId = e.target.value.trim() || 'primary'; save(); };
