@@ -235,6 +235,10 @@ function prioBar(v) {
   const cur = fltOf(v).prio || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="prioFlt" data-d="${esc(d)}" style="--dc:${col}">${esc(txt)}</button>`;
   return `<div class="dirbar"><span>Prioridad:</span>${ch('', 'Todas', '#757575')}${prioVals(v.startsWith('list:') ? S.lists : viewTasks(v).map(t => L(t.listId) || {})).map(n => ch(String(n), '⚑ ' + n, '#7b1fa2')).join('')}${ch('__none', 'Sin prioridad', '#9e9e9e')}</div>`;
 }
+function urgBar(v) {
+  const cur = fltOf(v).urg ?? '', ch = (d, txt, col) => `<button class="dch ${String(cur) === d ? 'on' : ''}" data-act="urgFlt" data-d="${d}" style="--dc:${col}">${txt}</button>`;
+  return `<div class="dirbar"><span>Urgencia:</span>${ch('', 'Todas', '#757575')}${URGS.map(u => ch(String(u[0]), u[1], u[2])).join('')}</div>`;
+}
 function dirBar(v) {
   const used = [...new Set((v.startsWith('list:') ? S.lists : viewTasks(v).map(t => L(t.listId) || {})).map(x => x.dir).filter(Boolean))].sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b)); if (!used.length) return '';
   const cur = fltOf(v).dir || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="dirFlt" data-d="${esc(d)}" style="--dc:${col}" title="${esc(d)}">${esc(txt)}</button>`;
@@ -342,7 +346,7 @@ function renderMain() {
   const dl = ph ? ph.otherDone : done, doneSec = dl.length ? `<div class="secH" data-act="toggleDone" style="cursor:pointer">${dn ? '▾' : '▸'} Completadas <span class="ct">${dl.length}</span></div>${dn ? dl.map(t => row(t)).join('') : ''}` : '';
   const canAdd = !v.startsWith('q:');
   m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>${list ? esc((list.emoji || '') + ' ' + list.name) : esc(viewTitle(v))}${sub}</h1>${tools}</div>
-    ${fltBar(v)}${dirBar(v)}${prioBar(v)}
+    ${fltBar(v)}${dirBar(v)}${urgBar(v)}${prioBar(v)}
     ${canAdd ? `<div class="addbox"><span class="plus">＋</span><input type="text" id="addIn" placeholder="Añadir una tarea" autocomplete="off"><input type="date" id="addDue" value="${ui.newDue}" title="Fecha de vencimiento"><button class="sb" data-act="templates" title="Usar plantilla">📄</button><button class="sb" data-act="mailImport" title="Importar correo (.eml / .msg) o archivos">✉️</button><button class="sb ${ui.newStar ? 'on' : ''}" data-act="newStar" title="Importante">${ui.newStar ? '★' : '☆'}</button></div>` : ''}
     <div class="scroll" id="scroll">${sugg}${body}${doneSec}</div>`;
 }
@@ -458,6 +462,7 @@ document.addEventListener('click', async e => {
     case 'menu': ui.menu = ui.menu === b.dataset.m ? null : b.dataset.m; renderMain(); e.stopPropagation(); break;
     case 'fltToggle': ui.fltOpen = !ui.fltOpen; renderMain(); break;
     case 'fltClr': { const f = (ui.flt ||= {})[ui.view]; if (f) Object.keys(f).forEach(k => { if (k !== 'dir' && k !== 'prio') delete f[k]; }); renderMain(); break; }
+    case 'urgFlt': { const f = ((ui.flt ||= {})[ui.view] ||= {}); if (b.dataset.d !== '' && f.urg !== b.dataset.d) f.urg = b.dataset.d; else delete f.urg; renderMain(); break; }
     case 'prioFlt': { const f = ((ui.flt ||= {})[ui.view] ||= {}); if (b.dataset.d && f.prio !== b.dataset.d) f.prio = b.dataset.d; else delete f.prio; renderMain(); break; }
     case 'dirFlt': { const f = ((ui.flt ||= {})[ui.view] ||= {}); if (b.dataset.d && f.dir !== b.dataset.d) f.dir = b.dataset.d; else delete f.dir; renderMain(); break; }
     case 'sort': S.settings.sort[ui.view] = b.dataset.k; ui.menu = null; save(); renderMain(); break;
