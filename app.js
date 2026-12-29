@@ -367,10 +367,11 @@ function renderDetail() {
   <div class="dfoot"><span>Creada ${new Date(t.created).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}${t.completedAt ? ' · Completada ' + new Date(t.completedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : ''}</span><button data-act="saveTpl">📄 Guardar como plantilla</button><button class="del" data-act="delSel" title="Eliminar tarea">🗑</button></div>`;
   const g = () => autoGrow($('textarea[data-f=title]', d)); requestAnimationFrame(g); setTimeout(g, 220);
 }
+function knownEmails(l) { const have = new Set((l.members || []).map(m => m.email)); const all = new Set(); S.lists.forEach(x => (x.members || []).forEach(m => { if (m.email && m.email !== cloud.me && !have.has(m.email)) all.add(m.email); })); return [...all].sort(); }
 function renderShare() {
   const l = L(ui.view.slice(5)); if (!l) return; const own = l.owner === cloud.meId;
   $('#shareBody').innerHTML = `<h3>Compartir «${esc(l.name)}»</h3>` + (l.members || []).map(m => `<div class="mem" data-e="${esc(m.email)}">${avatar(m.email)}<span class="pn">${esc(nameOf(m.email))}<br><small>${esc(m.email)}</small></span><span class="role">${m.role === 'owner' ? 'Propietario' : 'Miembro'}</span>${own && m.role !== 'owner' ? '<button class="x" data-act="memberDel">✕</button>' : ''}</div>`).join('') +
-    (own ? '<div class="invite"><input type="email" id="invEmail" placeholder="correo@ejemplo.com" autocomplete="off"><button class="primary" data-act="inviteAdd">Invitar</button></div><p class="hint">La persona debe entrar a la app con ese mismo correo de Google. Tras invitar, avísala por correo.</p><div id="invMail"></div>' : '<p class="hint">Solo el propietario puede invitar. Para dejar la lista usa ⋯ → Salir de la lista.</p>');
+    (own ? '<div class="invite"><input type="email" id="invEmail" list="invList" placeholder="correo@ejemplo.com" autocomplete="off"><datalist id="invList">' + knownEmails(l).map(e => `<option value="${esc(e)}">${esc(nameOf(e))}</option>`).join('') + '</datalist><button class="primary" data-act="inviteAdd">Invitar</button></div><p class="hint">La persona debe entrar a la app con ese mismo correo de Google. Tras invitar, avísala por correo.</p><div id="invMail"></div>' : '<p class="hint">Solo el propietario puede invitar. Para dejar la lista usa ⋯ → Salir de la lista.</p>');
 }
 function renderNotifs() {
   const n = cloud.notifs || [];
