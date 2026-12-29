@@ -599,3 +599,15 @@ tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 /* alinear las barras Dirección/Prioridad con el resto del contenido */
 #main>.dirbar{width:calc(100% - 88px);max-width:812px;max-width:calc(var(--mw,900px) - 88px);margin:0 auto 6px;padding:2px 0}
 .phh .phall{margin-left:8px;border:1.5px solid var(--fc,#888);background:transparent;color:var(--fc,#888);border-radius:50%;width:24px;height:24px;line-height:20px;padding:0;font-size:14px;cursor:pointer;flex:none}.phh .phall:hover,.phh .phall.all{background:var(--fc,#888);color:#fff}
+
+/* chat y comentarios */
+.chat{display:flex;flex-direction:column;gap:8px}
+.cmsgs{max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.chatbig{max-width:820px;margin:8px 44px}.chatbig .cmsgs{max-height:calc(100vh - 260px);min-height:220px}
+.cm{display:flex;gap:8px;align-items:flex-start}.cm .cb{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;max-width:calc(100% - 40px)}
+.cm.me .cb{background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+.cn{font-size:11px;color:var(--mut);display:flex;gap:6px;align-items:center}.cn b{color:var(--fg)}.cn .x{margin-left:auto;border:0;background:none;color:var(--mut);cursor:pointer;opacity:.6}
+.ct{font-size:14px;line-height:1.35;word-break:break-word;color:var(--fg)}
+.cempty{font-size:13px;color:var(--mut);padding:8px 2px}
+.cin{display:flex;gap:6px;align-items:flex-end}.cin textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;background:var(--card);color:var(--fg);max-height:140px}
+.cin button{border:0;border-radius:10px;background:var(--accent);color:#fff;padding:8px 14px;cursor:pointer}

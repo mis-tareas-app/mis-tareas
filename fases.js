@@ -23,9 +23,10 @@ function faseInfo(l) {
   return { auto, fase: manual ? l.phase : auto, manual, next: next?.t, done: done.length, total: ts.length,
     pct: Math.round(done.length / ts.length * 100), last: Math.max(0, ...done.map(x => x.t.completedAt || 0)) };
 }
+const byDir = (a, b) => { const f = x => { const i = DIRS.indexOf(x.l.dir || ''); return x.l.dir ? (i < 0 ? 98 : i) : 99; }; return f(a) - f(b) || a.l.name.localeCompare(b.l.name, 'es', { sensitivity: 'base', numeric: true }); };
 function renderFases(m) {
   m.dataset.bg = 'none'; m.style.background = '';
-  const items = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f);
+  const items = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f).sort(byDir);
   const card = ({ l, f }) => {
     const d = f.last ? dayDiff(today(), ymd(new Date(f.last))) : null;
     return `<div class="fcard hasdir" style="--dc:${dirCol(l.dir) || '#64b5f6'}" ${l.dir ? `title="${esc(l.dir)}"` : ''} draggable="true" data-fl="${l.id}" data-act="faseOpen">
@@ -76,7 +77,7 @@ document.addEventListener('dragend', () => { fdrag = null; document.querySelecto
 const PARADA = 30; // días sin completar ningún paso para considerarla parada
 function renderSuples(m) {
   m.dataset.bg = 'none'; m.style.background = '';
-  const g = ui.supGrp || '', all = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f);
+  const g = ui.supGrp || '', all = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f).sort(byDir);
   const items = all.filter(x => !g || (g === 'none' ? !groups().some(z => z.id === lgOf(x.l.id)) : lgOf(x.l.id) === g));
   const days = x => x.f.last ? dayDiff(today(), ymd(new Date(x.f.last))) : null;
   const fin = items.filter(x => x.f.fase === FASES.length - 1).length, curso = items.length - fin;
@@ -101,7 +102,7 @@ function renderSuples(m) {
     ${card('Progreso por grupo', grs.map(r => hbar(`${r.name} (${r.n})`, r.pct, 100, r.pct + '%')).join('') || '<p class="hint">Sin datos.</p>')}
     ${card('Progreso por supletoria', prog.map(x => hbar(x.l.name, x.f.pct, 100, `${x.f.done}/${x.f.total}`, 'var(--viz-s1)', x.l.id)).join(''), 'wide')}
     ${card(`Días sin avanzar (las 15 más paradas)`, `<p class="hint">Días desde el último paso completado. En rojo, más de ${PARADA} días.</p>` + stalled.map(x => { const d = days(x); return hbar(x.l.name, d ?? mxD, mxD, d === null ? 'sin empezar' : (d > PARADA ? '! ' : '') + d + ' d', d === null || d > PARADA ? 'var(--viz-late)' : 'var(--viz-todo)', x.l.id); }).join(''), 'wide')}
-    ${card('Detalle', `<div class="dfbar sflt"><label>Buscar<input id="sfQ" placeholder="supletoria, grupo o paso…"></label><label>Dirección<select id="sfD">${optsOf('dir')}</select></label><label>Grupo profesional<select id="sfG">${optsOf('gp')}</select></label><label>Fase<select id="sfF"><option value="">Todas</option>${FASES.map((f, i) => `<option value="${i}">${i + 1}. ${esc(f[0])}</option>`).join('')}</select></label><label>Situación<select id="sfS"><option value="">Todas</option><option value="go">En marcha</option><option value="stop">Paradas (+${PARADA} d)</option><option value="wait">En espera</option><option value="fin">Finalizadas</option></select></label><span class="hint" id="sfN"></span></div><datalist id="dlDir">${vals('dir').map(v => `<option value="${esc(v)}">`).join('')}</datalist><datalist id="dlGp">${[...new Set(['A1', 'A2', 'C1', 'C2', 'AP', ...vals('gp')])].map(v => `<option value="${esc(v)}">`).join('')}</datalist><p class="hint">Escribe la Dirección y el Grupo profesional de cada supletoria en la propia tabla; luego podrás filtrar por ellos.</p><div class="tw"><table class="tt"><thead><tr><th>Supletoria</th><th>Grupo</th><th>Dirección</th><th>Grupo profesional</th><th>Fase</th><th>Siguiente paso</th><th>Progreso</th><th>Sin avanzar</th></tr></thead><tbody>${[...items].sort((a, b) => a.f.fase - b.f.fase || a.l.name.localeCompare(b.l.name)).map(row).join('')}</tbody></table></div>`, 'wide')}
+    ${card('Detalle', `<div class="dfbar sflt"><label>Buscar<input id="sfQ" placeholder="supletoria, grupo o paso…"></label><label>Dirección<select id="sfD">${optsOf('dir')}</select></label><label>Grupo profesional<select id="sfG">${optsOf('gp')}</select></label><label>Fase<select id="sfF"><option value="">Todas</option>${FASES.map((f, i) => `<option value="${i}">${i + 1}. ${esc(f[0])}</option>`).join('')}</select></label><label>Situación<select id="sfS"><option value="">Todas</option><option value="go">En marcha</option><option value="stop">Paradas (+${PARADA} d)</option><option value="wait">En espera</option><option value="fin">Finalizadas</option></select></label><span class="hint" id="sfN"></span></div><datalist id="dlDir">${vals('dir').map(v => `<option value="${esc(v)}">`).join('')}</datalist><datalist id="dlGp">${[...new Set(['A1', 'A2', 'C1', 'C2', 'AP', ...vals('gp')])].map(v => `<option value="${esc(v)}">`).join('')}</datalist><p class="hint">Escribe la Dirección y el Grupo profesional de cada supletoria en la propia tabla; luego podrás filtrar por ellos.</p><div class="tw"><table class="tt"><thead><tr><th>Supletoria</th><th>Grupo</th><th>Dirección</th><th>Grupo profesional</th><th>Fase</th><th>Siguiente paso</th><th>Progreso</th><th>Sin avanzar</th></tr></thead><tbody>${[...items].sort((a, b) => byDir(a, b) || a.f.fase - b.f.fase).map(row).join('')}</tbody></table></div>`, 'wide')}
   </div></div>`;
   $('#supGrp').onchange = e => { ui.supGrp = e.target.value; renderMain(); };
   // Filtro de la tabla Detalle: oculta filas sin volver a pintar la vista (así no se pierde lo que escribes).

@@ -308,6 +308,7 @@ function renderMain() {
   if (v === 'cal') return renderCal(m);
   if (v === 'fases') return renderFases(m);
   if (v === 'suples') return renderSuples(m);
+  if (v.startsWith('chat:')) return renderChat(m);
   const sortKey = S.settings.sort[v] || (v === 'planned' || v === 'week' ? 'due' : v === 'urgent' ? 'urg' : 'manual');
   const raw = viewTasks(v), all = listFlt(raw, v), active = sorted(all.filter(t => !t.done), sortKey), done = sorted(all.filter(t => t.done), 'created').sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   if (ui.noPh === undefined) ui.noPh = localStorage.getItem('todo.noph') === '1';
@@ -320,7 +321,7 @@ function renderMain() {
     sort: SORTS.map(s => `<button class="${sortKey === s[0] ? 'on' : ''}" data-act="sort" data-k="${s[0]}">${sortKey === s[0] ? '✓ ' : ''}${s[1]}</button>`).join(''),
     list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button>${list && typeof faseInfo === 'function' && faseInfo(list) ? '<button data-act="newSuple">📋 Nueva supletoria con este modelo</button>' : ''}<button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
   };
-  const tools = `<div class="tools">${v === 'myday' ? `<button data-act="sugg">💡 Sugerencias</button>` : ''}${secOk ? `<button data-act="secView">${ui.noSec ? '▤ Por secciones' : '☰ Todas'}</button>` : ''}${phOk ? `<button data-act="phToggle">${ui.noPh ? '▤ Por fases' : '☰ Lista plana'}</button>` : ''}<button data-act="fltToggle" class="${fltN(v) ? 'on' : ''}">⚲ Filtrar${fltN(v) ? ` (${fltN(v)})` : ''}</button><button data-act="menu" data-m="sort">⇅ Ordenar</button>${list ? '<button data-act="menu" data-m="list">⋯</button>' : ''}${ui.menu ? `<div class="menu">${menus[ui.menu]}</div>` : ''}</div>`;
+  const tools = `<div class="tools">${list && cloud.on ? `<button data-act="chatOpen" data-l="${list.id}">💬 Chat</button>` : ''}${v === 'myday' ? `<button data-act="sugg">💡 Sugerencias</button>` : ''}${secOk ? `<button data-act="secView">${ui.noSec ? '▤ Por secciones' : '☰ Todas'}</button>` : ''}${phOk ? `<button data-act="phToggle">${ui.noPh ? '▤ Por fases' : '☰ Lista plana'}</button>` : ''}<button data-act="fltToggle" class="${fltN(v) ? 'on' : ''}">⚲ Filtrar${fltN(v) ? ` (${fltN(v)})` : ''}</button><button data-act="menu" data-m="sort">⇅ Ordenar</button>${list ? '<button data-act="menu" data-m="list">⋯</button>' : ''}${ui.menu ? `<div class="menu">${menus[ui.menu]}</div>` : ''}</div>`;
   let body = '';
   if (v === 'planned') {
     const g = { 'Atrasadas': [], 'Hoy': [], 'Mañana': [], 'Esta semana': [], 'Más adelante': [] }, t0 = today();
@@ -401,7 +402,7 @@ function renderDetail() {
       ${rv === 'custom' ? `Cada <input type="number" min="1" max="999" style="width:60px" data-f="repN" value="${t.repeat.n}"> <select data-f="repU">${[['day', 'días'], ['week', 'semanas'], ['month', 'meses'], ['year', 'años']].map(o => `<option value="${o[0]}" ${t.repeat.unit === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>` : ''}</div></div>
     <div class="drow"><span class="ic">☰</span><div class="grow"><select data-f="listId">${S.lists.map(l => `<option value="${l.id}" ${l.id === t.listId ? 'selected' : ''}>${esc((l.emoji || '') + ' ' + l.name)}</option>`).join('')}</select></div></div>
   </div>
-  ${tagsBlock(t)}${peopleBlock(t)}${datesBlock(t)}
+  ${tagsBlock(t)}${peopleBlock(t)}${window.chatTask ? chatTask(t) : ''}${datesBlock(t)}
   <div class="dsec">${t.attachments.map(a => `<div class="att" data-aid="${a.id}"><span>📎</span><a data-act="openAtt">${esc(a.name)}</a><span class="tmeta">${Math.max(1, Math.round(a.size / 1024))} KB</span><button class="x" data-act="delAtt">✕</button></div>`).join('')}
     <div class="drow"><span class="ic">📎</span><button class="grow" data-act="addAtt" style="text-align:left">Añadir archivo</button></div><input type="file" id="attIn" multiple hidden></div>
   <div class="dsec note"><textarea data-f="note" placeholder="Añadir nota">${esc(t.note)}</textarea></div>
@@ -417,7 +418,7 @@ function renderShare() {
 }
 function renderNotifs() {
   const n = cloud.notifs || [];
-  $('#notifList').innerHTML = n.length ? n.map(x => `<div class="nt ${x.read ? '' : 'new'}" data-act="notifOpen" data-tid="${esc(x.task_id || '')}"><span>${{ done: '✅', assign: '👤', change: '✏️', del: '🗑️' }[x.type] || '☑️'}</span><div><div>${esc(x.text)}</div><small>${new Date(x.created_at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div></div>`).join('') : '<p class="hint">Sin avisos.</p>';
+  $('#notifList').innerHTML = n.length ? n.map(x => `<div class="nt ${x.read ? '' : 'new'}" data-act="notifOpen" data-tid="${esc(x.task_id || '')}"><span>${{ done: '✅', assign: '👤', change: '✏️', del: '🗑️', chat: '💬' }[x.type] || '☑️'}</span><div><div>${esc(x.text)}</div><small>${new Date(x.created_at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div></div>`).join('') : '<p class="hint">Sin avisos.</p>';
 }
 const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const shouldSync = t => !cloud.on || (t.assignees.length ? t.assignees.some(a => a.email === cloud.me) : (!t.createdBy || t.createdBy === cloud.me));
