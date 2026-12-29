@@ -102,18 +102,20 @@ const IC = {
   cal: svg(CAL + '<path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/>'),
   fases: svg('<rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="10" rx="1"/><rect x="17" y="4" width="4" height="13" rx="1"/>'),
   suples: svg('<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'),
+  urgent: svg('<path d="M12 3L2 20h20z"/><path d="M12 10v4M12 17h.01"/>'),
   tpl: svg('<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
   set: svg('<path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
   tag: svg('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1"/>'),
   moon: svg('<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>'),
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>'),
 };
-const SMART0 = [['myday', IC.myday, 'Mi día'], ['important', IC.important, 'Importante'], ['planned', IC.planned, 'Planificado'], ['week', IC.week, 'Esta semana'], ['waiting', IC.waiting, 'En espera'], ['all', IC.all, 'Todas']];
+const SMART0 = [['myday', IC.myday, 'Mi día'], ['important', IC.important, 'Importante'], ['urgent', IC.urgent, 'Urgente'], ['planned', IC.planned, 'Planificado'], ['week', IC.week, 'Esta semana'], ['waiting', IC.waiting, 'En espera'], ['all', IC.all, 'Todas']];
 const SMART = { map: f => (cloud.on ? [...SMART0, ['mine', IC.mine, 'Asignadas a mí']] : SMART0).map(f), find: f => [...SMART0, ['mine', IC.mine, 'Asignadas a mí'], ['dash', IC.dash, 'Panel e informes'], ['cal', IC.cal, 'Calendario']].find(f) };
 function viewTasks(v) {
   const ts = S.tasks;
   if (v === 'myday') return ts.filter(t => t.myDay === today());
   if (v === 'important') return ts.filter(t => t.important);
+  if (v === 'urgent') return ts.filter(t => t.urg > 0);
   if (v === 'planned') return ts.filter(t => t.due);
   if (v === 'week') return ts.filter(t => t.due && dayDiff(t.due, today()) <= 6);
   if (v === 'all') return ts;
@@ -163,6 +165,7 @@ function addTask(title) {
   if (v.startsWith('list:')) t.listId = v.slice(5);
   if (v === 'myday') t.myDay = today();
   if (v === 'important') t.important = true;
+  if (v === 'urgent') t.urg = 3;
   if ((v === 'planned' || v === 'week') && !t.due) t.due = today();
   if (!t.title) return;
   S.tasks.push(t); ui.newDue = ''; ui.newStar = false; save(); render(); queueSync(t.id);
@@ -296,7 +299,7 @@ function renderMain() {
   if (v === 'cal') return renderCal(m);
   if (v === 'fases') return renderFases(m);
   if (v === 'suples') return renderSuples(m);
-  const sortKey = S.settings.sort[v] || (v === 'planned' || v === 'week' ? 'due' : 'manual');
+  const sortKey = S.settings.sort[v] || (v === 'planned' || v === 'week' ? 'due' : v === 'urgent' ? 'urg' : 'manual');
   const raw = viewTasks(v), all = listFlt(raw, v), active = sorted(all.filter(t => !t.done), sortKey), done = sorted(all.filter(t => t.done), 'created').sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   if (ui.noPh === undefined) ui.noPh = localStorage.getItem('todo.noph') === '1';
   const phOk = !!(list && typeof faseInfo === 'function' && faseInfo(list)), ph = phOk && !ui.noPh ? window.phaseView(list, all) : null;
