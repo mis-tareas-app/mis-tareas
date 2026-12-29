@@ -590,3 +590,9 @@ html[data-style=rem] .addbox{background:var(--card);border:0;border-radius:12px;
 .fcard.hasdir{background:color-mix(in srgb,var(--dc) 16%,var(--card,var(--bg)))}
 tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 .urgs{display:flex;gap:5px;flex-wrap:wrap}
+
+/* ===== grupos de listas en recuadro ===== */
+.grp{border:1.5px solid color-mix(in srgb,var(--mut,#888) 45%,transparent);border-radius:10px;margin:8px 4px;padding:2px 3px 4px;background:color-mix(in srgb,var(--mut,#888) 7%,transparent)}
+.grp.open{border-color:color-mix(in srgb,var(--accent,#2d6fc4) 55%,transparent)}
+.grp .gh{border-radius:8px}
+.grp .gl{padding-left:6px;border-top:1px dashed color-mix(in srgb,var(--mut,#888) 35%,transparent);margin-top:3px;padding-top:3px}
