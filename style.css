@@ -613,3 +613,8 @@ tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 .cin button{border:0;border-radius:10px;background:var(--accent);color:#fff;padding:8px 14px;cursor:pointer}
 .lfurg{display:flex;flex-direction:column;gap:4px;margin:6px 0;font-size:13px}.lfurg .urgs{display:flex;gap:6px;flex-wrap:wrap}
 .gdf{display:flex;flex-wrap:wrap;gap:3px;padding:4px 8px 6px}.gdf .dch{font-size:10.5px;padding:0 7px;border-width:1.5px;line-height:16px}
+
+/* avisos más grandes */
+#notifDlg{width:min(560px,94vw)}#notifDlg h3{font-size:22px}
+#notifList .nt{font-size:16px;line-height:1.4;padding:12px 10px;gap:12px}#notifList .nt small{font-size:13px}
+#toast{font-size:17px;padding:14px 22px;max-width:min(640px,92vw)}
