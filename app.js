@@ -131,9 +131,9 @@ function viewTitle(v) {
   return 'Búsqueda: ' + v.slice(2);
 }
 const DIRS = ['Dirección Gerencia', 'Dirección Médica', 'Dirección de Enfermería', 'Dirección de Planificación y Gestión de RR Económicos', 'Dirección de Servicios Generales', 'Dirección de Ingeniería, Infraestructuras y Tecnologías', 'Dirección de RRHH', 'Otra'];
-const DIRCOL = ['#6a1b9a', '#d32f2f', '#00897b', '#f9a825', '#ef6c00', '#1976d2', '#c2185b', '#757575'], DIRSHORT = ['Gerencia', 'Médica', 'Enfermería', 'RR Económicos', 'Serv. Generales', 'Ingeniería', 'RRHH', 'Otra'];
+const DIRCOL = ['#2e7d32', '#fdd835', '#ec407a', '#64b5f6', '#1a237e', '#00acc1', '#ef6c00', '#757575'], DIRSHORT = ['Gerencia', 'Médica', 'Enfermería', 'RR Económicos', 'Serv. Generales', 'Ingeniería', 'RRHH', 'Otra'];
 const dirCol = d => d ? DIRCOL[DIRS.indexOf(d)] || '#757575' : '', dirShort = d => DIRSHORT[DIRS.indexOf(d)] || d;
-const dirChip = d => d ? `<span class="dirc" style="--dc:${dirCol(d)}" title="${esc(d)}">${esc(dirShort(d))}</span>` : '';
+const dirChip = d => d ? `<span class="dirc ${['Dirección Médica', 'Dirección de Planificación y Gestión de RR Económicos'].includes(d) ? 'lt' : ''}" style="--dc:${dirCol(d)}" title="${esc(d)}">${esc(dirShort(d))}</span>` : '';
 const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección']];
 function sorted(arr, key) {
   const a = [...arr], cmp = {

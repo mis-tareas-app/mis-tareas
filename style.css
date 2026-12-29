@@ -577,3 +577,4 @@ html[data-style=rem] .addbox{background:var(--card);border:0;border-radius:12px;
 /* ===== color por dirección ===== */
 .nav[data-dc]{box-shadow:inset 4px 0 0 var(--dc)}
 .dirc{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;line-height:17px;font-weight:600;color:#fff;background:var(--dc)}
+.dirc.lt{color:#222}
