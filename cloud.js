@@ -15,7 +15,7 @@
   const emptySnap = () => ({ lists: {}, members: {}, tasks: {}, state: '' });
   let snap = emptySnap(), started = false, starting = false, pushing = false, again = false, timer = null, retry = null, pullT = null;
 
-  const listData = l => ({ v: 2, name: l.name, emoji: l.emoji || '', color: l.color, bg: l.bg || 'none', inbox: !!l.inbox, ...(Number.isInteger(l.phase) ? { phase: l.phase } : {}), ...(l.dir ? { dir: l.dir } : {}), ...(l.prio ? { prio: l.prio } : {}), ...(l.urg ? { urg: l.urg } : {}), ...(l.gp ? { gp: l.gp } : {}) });
+  const listData = l => ({ name: l.name, emoji: l.emoji || '', color: l.color, bg: l.bg || 'none', inbox: !!l.inbox, ...(Number.isInteger(l.phase) ? { phase: l.phase } : {}), ...(l.dir ? { dir: l.dir } : {}), ...(l.prio ? { prio: l.prio } : {}), ...(l.urg ? { urg: l.urg } : {}), ...(l.gp ? { gp: l.gp } : {}) });
   const memberEmails = l => (l.members || []).filter(m => m.role !== 'owner').map(m => m.email).sort();
   const sharedTask = t => { const d = { ...t }; PERSONAL.concat(['id', 'listId']).forEach(k => delete d[k]); return d; };
   const personal = t => { const p = {}; PERSONAL.forEach(k => { if (t[k]) p[k] = t[k]; }); return p; };
@@ -53,8 +53,8 @@
     try {
       S.lists.forEach(l => { if (!l.owner) Object.assign(l, { owner: cloud.meId, ownerEmail: cloud.me, members: l.members?.length ? l.members : [{ email: cloud.me, role: 'owner' }] }); });
       const mine = S.lists.filter(l => l.owner === cloud.meId);
-      const lrows = mine.filter(l => snap.lists[l.id]?.j !== canon(listData(l))).map(l => ({ id: l.id, owner: cloud.meId, owner_email: cloud.me, data: listData(l) }));
-      if (lrows.length) { const { error } = await sb.from('lists').upsert(lrows); if (error) throw error; lrows.forEach(r => { snap.lists[r.id] = { j: canon(r.data), owner: cloud.meId }; }); }
+      const lrows = mine.filter(l => snap.lists[l.id]?.j !== canon(listData(l))).map(l => ({ id: l.id, owner: cloud.meId, owner_email: cloud.me, data: { ...listData(l), v: 2 } }));
+      if (lrows.length) { const { error } = await sb.from('lists').upsert(lrows); if (error) throw error; lrows.forEach(r => { const { v, ...d } = r.data; snap.lists[r.id] = { j: canon(d), owner: cloud.meId }; }); }
       for (const l of mine) {
         const want = memberEmails(l), have = snap.members[l.id] || [], add = want.filter(e => !have.includes(e)), del = have.filter(e => !want.includes(e));
         if (add.length) { const { error } = await sb.from('list_members').upsert(add.map(email => ({ list_id: l.id, email, role: 'member' }))); if (error) throw error; }
@@ -244,7 +244,10 @@
     S.settings = Object.assign(fresh().settings, S.settings); S.templates ||= []; (S.tasks ||= []).forEach(normTask); S.lists ||= [];
     try { snap = JSON.parse(localStorage.getItem(KEY + '.snap')) || emptySnap(); } catch { snap = emptySnap(); }
     started = true; document.documentElement.classList.remove('needauth'); setStatus('Sincronizando…'); render();
-    try { await push(); await pull(); if (!S.lists.length) await firstRun(); setStatus('Sincronizado'); }
+    // Protección: si los datos locales parecen viejos (sin copia de referencia, o con muchísimas diferencias), NO se suben: se bajan los de la nube.
+    const nT = S.tasks.length, difT = S.tasks.filter(t => snap.tasks[t.id]?.j !== taskJson(t)).length, stale = !Object.keys(snap.tasks).length && !Object.keys(snap.lists).length || (nT > 50 && difT > 100 && difT > nT * .2);
+    if (stale && nT) console.warn('Datos locales antiguos: no se suben, se bajan los de la nube', { nT, difT });
+    try { if (!stale) await push(); await pull(); if (!S.lists.length) await firstRun(); setStatus('Sincronizado'); }
     catch (e) { console.warn('start', e); setStatus('Sin conexión'); }
     subscribe(); loadNotifs(); render();
   }
