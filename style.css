@@ -629,3 +629,7 @@ a.cchip.gev.lt{color:#1f1f1f}a.cchip.gev small{color:inherit;opacity:.85}
 .cchip.task.dn .tk{color:var(--mut)}
 .cchip.late{background:color-mix(in srgb,#e53935 10%,var(--card));box-shadow:inset 3px 0 0 #e53935}
 .od{font-style:normal;font-size:.85em;color:#e53935;font-weight:600}
+.invmulti{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}.invmulti summary{cursor:pointer;font-weight:600}
+.invmulti #invFilt{width:100%;box-sizing:border-box;margin:8px 0 4px}
+.invl{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px}.ic1{display:flex;gap:8px;align-items:center;padding:3px 2px;cursor:pointer;font-size:14px}.ic1 small{color:var(--mut)}
+.invb{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}

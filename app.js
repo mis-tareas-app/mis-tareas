@@ -59,17 +59,21 @@ const inboxId = () => (S.lists.find(l => l.inbox) || S.lists[0] || {}).id;
 const ME = () => cloud.me || 'yo';
 const mailUrl = (to, su, body) => `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(cloud.me || '')}&to=${encodeURIComponent(to).replace(/%2C/g, ',')}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
 async function sendMail(to, su, body) {
-  const api = window.TODO_CONFIG?.mailApi;
+  const list = String(to).split(',').map(x => x.trim()).filter(Boolean), fill = e => body.replace(/\{email\}/g, e), api = window.TODO_CONFIG?.mailApi;
+  let n = 0;
   if (api && cloud.on) {
-    if (!confirm(`¿Enviar este correo ahora desde ${cloud.me} a ${to}?\n\nAsunto: ${su}`)) return;
+    if (!confirm(list.length > 1 ? `¿Enviar ${list.length} correos individuales ahora desde ${cloud.me}?\n\nAsunto: ${su}\nA: ${list.join(', ')}` : `¿Enviar este correo ahora desde ${cloud.me} a ${list[0]}?\n\nAsunto: ${su}`)) return;
     try {
-      const { data } = await cloud.sb.auth.getSession();
-      const r = await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: data.session.access_token, to, subject: su, body }) })).json();
-      if (r.ok) { toast(`✉️ Correo enviado a ${to}`); return; }
-      toast('No se pudo enviar solo (' + (r.error || 'error') + '). Abro Gmail.');
+      const { data } = await cloud.sb.auth.getSession(); let err = '';
+      for (const e of list) {
+        const r = await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: data.session.access_token, to: e, subject: su, body: fill(e) }) })).json();
+        if (r.ok) n++; else { err = r.error || 'error'; break; }
+      }
+      if (n === list.length) { toast(n === 1 ? `✉️ Correo enviado a ${list[0]}` : `✉️ ${n} correos enviados`); return; }
+      toast(`No se pudo enviar solo (${err || 'error'}). Abro Gmail.`);
     } catch (e) { toast('No se pudo enviar solo. Abro Gmail.'); }
   }
-  window.open(mailUrl(to, su, body), '_blank');
+  const rest = list.slice(n); window.open(mailUrl(rest.join(','), su, fill(rest.length === 1 ? rest[0] : 'tu correo de Google')), '_blank');
 }
 const nameOf = e => e === cloud.me ? 'Yo' : (e || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const initials = e => nameOf(e).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
@@ -428,10 +432,19 @@ function renderDetail() {
 }
 function knownContacts(l) { const have = new Set((l.members || []).map(m => m.email)); return [...(S.settings.equipo || []), ...(typeof gcon !== 'undefined' ? gcon.list : [])].filter(c => !have.has(c.e) && c.e !== cloud.me); }
 function knownEmails(l) { const have = new Set((l.members || []).map(m => m.email)); const all = new Set(); S.lists.forEach(x => (x.members || []).forEach(m => { if (m.email && m.email !== cloud.me && !have.has(m.email)) all.add(m.email); })); return [...all].sort(); }
+function addMembers(l, ems) {
+  const ok = [], bad = [], dup = [];
+  [...new Set(ems.map(e => e.trim().toLowerCase()).filter(Boolean))].forEach(e => { if (!/^\S+@\S+\.\S+$/.test(e)) bad.push(e); else if (l.members.some(m => m.email === e)) dup.push(e); else { l.members.push({ email: e, role: 'member' }); ok.push(e); } });
+  if (ok.length) save();
+  renderShare(); renderSide();
+  if (ok.length) $('#invMail').innerHTML = `<a class="pill" href="#" data-act="invSend" data-to="${esc(ok.join(','))}" data-su="${esc('Te he compartido la lista «' + l.name + '»')}" data-body="${esc('Entra con tu cuenta de Google ({email}) aquí: ' + location.origin + location.pathname)}">✉️ Avisar a ${ok.length > 1 ? ok.length + ' personas' : esc(ok[0])} por correo</a>`;
+  toast(!ok.length && !dup.length && !bad.length ? 'Elige o escribe algún correo' : `${ok.length} añadida${ok.length === 1 ? '' : 's'}${dup.length ? ' · ' + dup.length + ' ya eran miembros' : ''}${bad.length ? ' · ' + bad.length + ' no válidas' : ''}`);
+}
 function renderShare() {
   const l = L(ui.view.slice(5)); if (!l) return; const own = l.owner === cloud.meId;
+  const cands = [...new Map([...knownEmails(l).map(e => [e, nameOf(e)]), ...knownContacts(l).map(c => [c.e, c.n || nameOf(c.e)])])];
   $('#shareBody').innerHTML = `<h3>Compartir «${esc(l.name)}»</h3>` + (l.members || []).map(m => `<div class="mem" data-e="${esc(m.email)}">${avatar(m.email)}<span class="pn">${esc(nameOf(m.email))}<br><small>${esc(m.email)}</small></span><span class="role">${m.role === 'owner' ? 'Propietario' : 'Miembro'}</span>${own && m.role !== 'owner' ? '<button class="x" data-act="memberDel">✕</button>' : ''}</div>`).join('') +
-    (own ? '<div class="invite"><input type="email" id="invEmail" list="invList" placeholder="correo@ejemplo.com" autocomplete="off"><datalist id="invList">' + [...new Map([...knownEmails(l).map(e => [e, nameOf(e)]), ...knownContacts(l).map(c => [c.e, c.n || nameOf(c.e)])])].map(([e, n]) => `<option value="${esc(e)}" label="${esc(n)}">${esc(n)}</option>`).join('') + '</datalist><button class="primary" data-act="inviteAdd">Invitar</button></div><p class="hint"><button data-act="loadContacts">👥 ' + (typeof gcon !== 'undefined' && gcon.list.length ? 'Actualizar' : 'Cargar') + ' contactos de Gmail</button></p><p class="hint">La persona debe entrar a la app con ese mismo correo de Google. Tras invitar, avísala por correo.</p><div id="invMail"></div>' : '<p class="hint">Solo el propietario puede invitar. Para dejar la lista usa ⋯ → Salir de la lista.</p>');
+    (own ? '<div class="invite"><input type="text" id="invEmail" list="invList" placeholder="correo@ejemplo.com (varios: separa con coma o espacio)" autocomplete="off"><datalist id="invList">' + [...new Map([...knownEmails(l).map(e => [e, nameOf(e)]), ...knownContacts(l).map(c => [c.e, c.n || nameOf(c.e)])])].map(([e, n]) => `<option value="${esc(e)}" label="${esc(n)}">${esc(n)}</option>`).join('') + '</datalist><button class="primary" data-act="inviteAdd">Invitar</button></div>' + (cands.length ? `<details class="invmulti"><summary>➕ Elegir varias personas (${cands.length})</summary><input type="text" id="invFilt" placeholder="Buscar nombre o correo…" autocomplete="off"><div class="invl">${cands.map(([e, n]) => `<label class="ic1" data-s="${esc((n + ' ' + e).toLowerCase())}"><input type="checkbox" value="${esc(e)}"> <span>${esc(n)} <small>${esc(e)}</small></span></label>`).join('')}</div><div class="invb"><button type="button" data-act="invAll">Marcar todas las visibles</button><button type="button" class="primary" data-act="invSel">Añadir las marcadas</button></div></details>` : '') + '<p class="hint"><button data-act="loadContacts">👥 ' + (typeof gcon !== 'undefined' && gcon.list.length ? 'Actualizar' : 'Cargar') + ' contactos de Gmail</button></p><p class="hint">La persona debe entrar a la app con ese mismo correo de Google. Tras invitar, avísala por correo.</p><div id="invMail"></div>' : '<p class="hint">Solo el propietario puede invitar. Para dejar la lista usa ⋯ → Salir de la lista.</p>');
 }
 function renderNotifs() {
   const n = cloud.notifs || [];
@@ -522,8 +535,9 @@ document.addEventListener('click', async e => {
     case 'assignDone': { const a = sel.assignees.find(x => x.email === b.closest('.prow').dataset.e); a.done = !a.done; save(); render(); if (a.done) cloud.notify?.('part', sel, [a.email]); break; }
     case 'coordSet': sel.coordinator = b.closest('.prow').dataset.e; save(); render(); break;
     case 'share': ui.menu = null; renderMain(); renderShare(); $('#shareDlg').showModal(); break;
-    case 'inviteAdd': { const l = L(ui.view.slice(5)), em = $('#invEmail').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em)) return toast('Correo no válido'); if (l.members.some(m => m.email === em)) return toast('Ya es miembro'); l.members.push({ email: em, role: 'member' }); save(); renderShare(); renderSide();
-      $('#invMail').innerHTML = `<a class="pill" href="#" data-act="invSend" data-to="${esc(em)}" data-su="${esc('Te he compartido la lista «' + l.name + '»')}" data-body="${esc('Entra con tu cuenta de Google (' + em + ') aquí: ' + location.origin + location.pathname)}">✉️ Avisar a ${esc(em)} por correo</a>`; break; }
+    case 'inviteAdd': addMembers(L(ui.view.slice(5)), $('#invEmail').value.split(/[\s,;]+/)); break;
+    case 'invSel': addMembers(L(ui.view.slice(5)), [...document.querySelectorAll('#shareBody .invl input:checked')].map(i => i.value)); break;
+    case 'invAll': { const v = [...document.querySelectorAll('#shareBody .invl label')].filter(x => x.style.display !== 'none').map(x => x.querySelector('input')), on = v.some(i => !i.checked); v.forEach(i => { i.checked = on; }); break; }
     case 'loadContacts': { toast('Pidiendo permiso a Google…'); gContactsLoad().then(n => { toast(n + ' contactos cargados'); renderShare(); }).catch(e => toast('No se pudo: ' + e.message)); break; }
     case 'memberDel': { const l = L(ui.view.slice(5)); l.members = l.members.filter(m => m.email !== b.closest('.mem').dataset.e); save(); renderShare(); break; }
     case 'notifs': renderNotifs(); $('#notifDlg').showModal(); cloud.markRead?.(); break;
@@ -918,3 +932,4 @@ if (localStorage.getItem('todo.noside')) document.body.classList.add('noside');
     document.body.appendChild(el);
   }, 1000);
 })();
+document.addEventListener('input', e => { if (e.target.id !== 'invFilt') return; const q = e.target.value.toLowerCase().trim(); document.querySelectorAll('#shareBody .invl label').forEach(l => { l.style.display = !q || l.dataset.s.includes(q) ? '' : 'none'; }); });
