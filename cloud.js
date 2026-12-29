@@ -9,7 +9,7 @@
   document.documentElement.classList.add('needauth');
   const sb = cloud.sb = window.__sbMock || window.supabase.createClient(C.supabaseUrl, C.supabaseKey);
   const PERSONAL = ['important', 'myDay', 'reminder', 'reminded', 'gcalId', 'iosSent'];
-  const STATE_SET = ['theme', 'accent', 'clientId', 'calId', 'autoSync', 'sort', 'tagColors', 'dash', 'gcals', 'groups', 'listGroup', 'appBg', 'equipo'];
+  const STATE_SET = ['theme', 'accent', 'clientId', 'calId', 'autoSync', 'sort', 'tagColors', 'dash', 'gcals', 'groups', 'listGroup', 'appBg', 'equipo', 'style'];
   const canon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
   const pretty = e => (e || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   const emptySnap = () => ({ lists: {}, members: {}, tasks: {}, state: '' });
