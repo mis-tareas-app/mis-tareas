@@ -528,7 +528,8 @@ document.addEventListener('click', async e => {
     case 'memberDel': { const l = L(ui.view.slice(5)); l.members = l.members.filter(m => m.email !== b.closest('.mem').dataset.e); save(); renderShare(); break; }
     case 'notifs': renderNotifs(); $('#notifDlg').showModal(); cloud.markRead?.(); break;
     case 'invSend': e.preventDefault(); sendMail(b.dataset.to, b.dataset.su, b.dataset.body); break;
-    case 'notifOpen': { if (b.dataset.type === 'chatl' && L(b.dataset.tid)) { $('#notifDlg').close(); ui.view = 'chat:' + b.dataset.tid; ui.sel = null; render(); break; } const nt = T(b.dataset.tid); $('#notifDlg').close(); if (nt) { ui.view = 'list:' + nt.listId; ui.sel = nt.id; render(); } break; }
+    case 'notifOpen': { if (b.dataset.type === 'chatl' && L(b.dataset.tid)) { $('#notifDlg').close(); ui.view = 'chat:' + b.dataset.tid; ui.sel = null; render(); break; }
+      if (/^chat/.test(b.dataset.type) && !T(b.dataset.tid)) { const nm = (b.querySelector('div>div')?.textContent.match(/«(.+?)»/) || [])[1], ls = nm && S.lists.find(l => l.name === nm); if (ls) { $('#notifDlg').close(); ui.view = 'chat:' + ls.id; ui.sel = null; render(); break; } } const nt = T(b.dataset.tid); $('#notifDlg').close(); if (nt) { ui.view = 'list:' + nt.listId; ui.sel = nt.id; render(); } break; }
     case 'logout': cloud.logout(); break;
     case 'calPrev': case 'calNext': { const k = act === 'calPrev' ? -1 : 1, v = ui.calView || 'month'; ui.calSel = v === 'month' ? shiftMonth(ui.calSel.slice(0, 7), k) + '-01' : addDays(ui.calSel, k * (v === 'week' ? 7 : 1)); ui.newDue = ui.calSel; renderMain(); break; }
     case 'calView': ui.calView = b.dataset.v; localStorage.setItem('todo.calView', ui.calView); renderMain(); break;
