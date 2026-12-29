@@ -618,3 +618,4 @@ tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 #notifDlg{width:min(560px,94vw)}#notifDlg h3{font-size:22px}
 #notifList .nt{font-size:16px;line-height:1.4;padding:12px 10px;gap:12px}#notifList .nt small{font-size:13px}
 #toast{font-size:17px;padding:14px 22px;max-width:min(640px,92vw)}
+.cloudBadge button[data-act=notifs]{font-size:26px;line-height:1;padding:4px 8px;vertical-align:middle}.cloudBadge button[data-act=notifs] b{font-size:16px;vertical-align:middle}
