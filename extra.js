@@ -185,3 +185,31 @@ async function msImport() {
   } catch (e) { st.textContent = 'No se pudo importar: ' + e.message; }
 }
 $('#msImport').onclick = msImport;
+
+/* ===== contactos de Gmail para sugerir correos al compartir ===== */
+// Se guardan solo en este dispositivo (localStorage), nunca en la nube ni en los datos de la app.
+const gcon = { list: JSON.parse(localStorage.getItem('mt_contacts') || '[]'), tc: null };
+async function gContactsLoad() {
+  if (!gcid()) throw new Error('Falta el ID de cliente de Google (Ajustes)');
+  await loadGIS();
+  const tok = await new Promise((res, rej) => {
+    if (!gcon.tc) gcon.tc = google.accounts.oauth2.initTokenClient({ client_id: gcid(), scope: 'https://www.googleapis.com/auth/contacts.readonly https://www.googleapis.com/auth/contacts.other.readonly', callback: () => { } });
+    gcon.tc.callback = r => r.error ? rej(new Error(r.error_description || r.error)) : res(r.access_token);
+    gcon.tc.error_callback = er => rej(new Error(er.type || 'popup'));
+    gcon.tc.requestAccessToken({ prompt: '' });
+  });
+  const out = new Map();
+  const add = ps => (ps || []).forEach(p => { const n = p.names?.[0]?.displayName || ''; (p.emailAddresses || []).forEach(e => { const m = (e.value || '').trim().toLowerCase(); if (m && !out.has(m)) out.set(m, n); }); });
+  for (const [url, key] of [['https://people.googleapis.com/v1/people/me/connections?personFields=names,emailAddresses&pageSize=1000', 'connections'], ['https://people.googleapis.com/v1/otherContacts?readMask=names,emailAddresses&pageSize=1000', 'otherContacts']]) {
+    let tokenPage = '';
+    do {
+      const r = await fetch(url + (tokenPage ? '&pageToken=' + encodeURIComponent(tokenPage) : ''), { headers: { Authorization: 'Bearer ' + tok } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error?.message || r.status);
+      add(j[key]); tokenPage = j.nextPageToken || '';
+    } while (tokenPage);
+  }
+  gcon.list = [...out].map(([e, n]) => ({ e, n }));
+  localStorage.setItem('mt_contacts', JSON.stringify(gcon.list));
+  return gcon.list.length;
+}
