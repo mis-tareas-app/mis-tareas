@@ -196,14 +196,19 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent-base', S.settings.accent);
 }
 function count(v) { return viewTasks(v).filter(t => !t.done).length; }
+function tagsSide(nav) {
+  const ts = allTags(); if (!ts.length) return '';
+  if (ui.tagsOpen === undefined) ui.tagsOpen = localStorage.getItem('todo.tagsopen') === '1';
+  const on = ui.view.startsWith('tag:');
+  return `<div class="nav ${on && !ui.tagsOpen ? 'on' : ''}" role="button" data-act="tagsToggle"><span class="ic">${IC.tag}</span><span class="nm">Temáticas</span><span class="ct">${ui.tagsOpen || on ? '▾' : '▸'}</span></div>` + (ui.tagsOpen || on ? `<div class="gl">${ts.map(g => nav('tag:' + g, IC.tag, g)).join('')}</div>` : '');
+}
 function renderSide() {
   const nav = (v, ic, nm) => `<button class="nav ${ui.view === v ? 'on' : ''}" ${v.startsWith('list:') && L(v.slice(5))?.dir ? `data-dc style="--dc:${dirCol(L(v.slice(5)).dir)}" title="${esc(L(v.slice(5)).dir)}"` : ''} data-act="view" data-v="${esc(v)}" ${v.startsWith('list:') ? `data-drop="${esc(v.slice(5))}" draggable="true"` : ''}><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span>${v.startsWith('list:') && prioN(L(v.slice(5))) ? `<span class="pbadge" title="Prioridad ${prioN(L(v.slice(5)))}">⚑${prioN(L(v.slice(5)))}</span>` : ''}<span class="ct">${count(v) || ''}</span></button>`;
   const cb = cloud.on && cloud.me ? `<div class="cloudBadge">☁️ ${esc(cloud.me)}<br><span>${esc(cloud.status || '')}</span> <button data-act="notifs" title="Avisos">🔔${cloud.unread ? ` <b>${cloud.unread}</b>` : ''}</button> <button data-act="logout">Salir</button></div>` : '';
   const dark = S.settings.theme === 'dark' || (S.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#side').innerHTML = `<div class="sideTop"><button class="nav sideHide" data-act="sideHide" title="Para volver a verlo, pulsa ☰ arriba a la izquierda"><span class="ic">«</span><span class="nm">Ocultar menú</span></button><button class="themeBtn" data-act="theme" title="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}" aria-label="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}">${dark ? IC.myday : IC.moon}</button></div>` + cb + `<div class="nav ${ui.view === 'dash' ? 'on' : ''}" role="button" data-act="view" data-v="dash"><span class="ic">${IC.dash}</span><span class="nm">Panel e informes</span></div><div class="nav ${ui.view === 'cal' ? 'on' : ''}" role="button" data-act="view" data-v="cal"><span class="ic">${IC.cal}</span><span class="nm">Calendario</span></div><div class="nav ${ui.view === 'fases' ? 'on' : ''}" role="button" data-act="view" data-v="fases"><span class="ic">${IC.fases}</span><span class="nm">Fases de supletorias</span></div><div class="sep"></div><div class="search"><input id="q" placeholder="Buscar" value="${esc(ui.q)}"><span class="sIc">${IC.search}</span></div>` +
-    SMART.map(s => nav(s[0], s[1], s[2])).join('') + `<div class="nav ${ui.view === 'suples' ? 'on' : ''}" role="button" data-act="view" data-v="suples"><span class="ic">${IC.suples}</span><span class="nm">Suples</span></div>` + '<div class="sep"></div>' +
+    SMART.map(s => nav(s[0], s[1], s[2]) + (s[0] === 'waiting' ? tagsSide(nav) : '')).join('') + `<div class="nav ${ui.view === 'suples' ? 'on' : ''}" role="button" data-act="view" data-v="suples"><span class="ic">${IC.suples}</span><span class="nm">Suples</span></div>` + '<div class="sep"></div>' +
     listsSide(nav) +
-    (allTags().length ? '<div class="sep"></div><div class="secS">Temáticas</div>' + allTags().map(g => nav('tag:' + g, IC.tag, g)).join('') : '') +
     `<button class="nav newList" data-act="newList"><span class="ic">＋</span><span class="nm">Nueva lista</span></button><button class="nav newList" data-act="grpNew"><span class="ic">▤</span><span class="nm">Nuevo grupo</span></button>
      <div class="sideFoot"><button class="nav" data-act="templates"><span class="ic">${IC.tpl}</span><span class="nm">Plantillas</span><span class="ct">${S.templates.length || ''}</span></button><button class="nav" data-act="settings"><span class="ic">${IC.set}</span><span class="nm">Ajustes y Google Calendar</span></button></div>`;
 }
@@ -432,6 +437,7 @@ document.addEventListener('click', async e => {
     case 'sideHide': document.body.classList.add('noside'); localStorage.setItem('todo.noside', '1'); break;
     case 'toggle': e.stopPropagation(); toggleDone(t); break;
     case 'urgSet': { const u = +b.dataset.u; if (!sel) break; if (u) sel.urg = u; else delete sel.urg; save(); render(); break; }
+    case 'tagsToggle': ui.tagsOpen = !ui.tagsOpen; localStorage.setItem('todo.tagsopen', ui.tagsOpen ? '1' : '0'); renderSide(); break;
     case 'star': e.stopPropagation(); t.important = !t.important; save(); render(); break;
     case 'open': ui.sel = t.id; render(); break;
     case 'closeDet': ui.sel = null; render(); break;
