@@ -134,7 +134,9 @@ const DIRS = ['Dirección Gerencia', 'Dirección Médica', 'Dirección de Enferm
 const DIRCOL = ['#2e7d32', '#fdd835', '#ec407a', '#64b5f6', '#1a237e', '#00acc1', '#ef6c00', '#757575'], DIRSHORT = ['Gerencia', 'Médica', 'Enfermería', 'RR Económicos', 'Serv. Generales', 'Ingeniería', 'RRHH', 'Otra'];
 const dirCol = d => d ? DIRCOL[DIRS.indexOf(d)] || '#757575' : '', dirShort = d => DIRSHORT[DIRS.indexOf(d)] || d;
 const dirChip = d => d ? `<span class="dirc ${['Dirección Médica', 'Dirección de Planificación y Gestión de RR Económicos'].includes(d) ? 'lt' : ''}" style="--dc:${dirCol(d)}" title="${esc(d)}">${esc(dirShort(d))}</span>` : '';
-const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección']];
+const PRIOS = ['Alta', 'Media', 'Baja'], PRIOCOL = ['#d32f2f', '#7b1fa2', '#78909c'];
+const prioChip = p => p ? `<span class="dirc" style="--dc:${PRIOCOL[PRIOS.indexOf(p)] || '#78909c'}" title="Prioridad ${esc(p)}">⚑ ${esc(p)}</span>` : '';
+const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección'], ['prio', 'Prioridad']];
 function sorted(arr, key) {
   const a = [...arr], cmp = {
     manual: (x, y) => (x.order ?? 0) - (y.order ?? 0),
@@ -142,6 +144,7 @@ function sorted(arr, key) {
     due: (x, y) => (x.due || '9999') .localeCompare(y.due || '9999') || (x.time || '').localeCompare(y.time || ''),
     alpha: (x, y) => x.title.localeCompare(y.title, 'es'),
     created: (x, y) => y.created - x.created,
+    prio: (x, y) => { const f = t => { const i = PRIOS.indexOf(L(t.listId)?.prio || ''); return i < 0 ? 99 : i; }; return f(x) - f(y) || (x.order ?? 0) - (y.order ?? 0); },
     dir: (x, y) => { const a = L(x.listId)?.dir || '', b = L(y.listId)?.dir || '', ia = a ? DIRS.indexOf(a) : 99, ib = b ? DIRS.indexOf(b) : 99; return (ia < 0 ? 98 : ia) - (ib < 0 ? 98 : ib) || (x.order ?? 0) - (y.order ?? 0); },
   }[key] || ((x, y) => (x.order ?? 0) - (y.order ?? 0));
   return a.sort(cmp);
@@ -214,7 +217,11 @@ function listsSide(nav) {
 }
 // Filtros dentro de una vista o lista (no se guardan: son de esta sesión).
 const fltOf = v => (ui.flt ||= {})[v] || {};
-const fltN = v => Object.entries(fltOf(v)).filter(([k, x]) => k !== 'dir' && x).length;
+const fltN = v => Object.entries(fltOf(v)).filter(([k, x]) => k !== 'dir' && k !== 'prio' && x).length;
+function prioBar(v) {
+  const cur = fltOf(v).prio || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="prioFlt" data-d="${esc(d)}" style="--dc:${col}">${esc(txt)}</button>`;
+  return `<div class="dirbar"><span>Prioridad:</span>${ch('', 'Todas', '#757575')}${PRIOS.map((p, i) => ch(p, '⚑ ' + p, PRIOCOL[i])).join('')}${ch('__none', 'Sin prioridad', '#9e9e9e')}</div>`;
+}
 function dirBar(v) {
   const used = [...new Set((v.startsWith('list:') ? S.lists : viewTasks(v).map(t => L(t.listId) || {})).map(x => x.dir).filter(Boolean))].sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b)); if (!used.length) return '';
   const cur = fltOf(v).dir || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="dirFlt" data-d="${esc(d)}" style="--dc:${col}" title="${esc(d)}">${esc(txt)}</button>`;
@@ -227,6 +234,7 @@ function listFlt(ts, v) {
     && (!f.tag || t.tags.includes(f.tag))
     && (!f.who || t.assignees.some(a => a.email === f.who))
     && (!f.dir || (f.dir === '__none' ? !L(t.listId)?.dir : L(t.listId)?.dir === f.dir))
+    && (!f.prio || (f.prio === '__none' ? !L(t.listId)?.prio : L(t.listId)?.prio === f.prio))
     && (!f.imp || t.important)
     && (!f.date || (f.date === 'none' ? !t.due : t.due && (f.date === 'late' ? t.due < t0 && !t.done : f.date === 'today' ? t.due === t0 : f.date === 'week' ? t.due >= t0 && t.due <= addDays(t0, 7) : t.due >= t0 && t.due <= addDays(t0, 31)))));
 }
@@ -250,6 +258,7 @@ document.addEventListener('input', e => {
 });
 function metaOf(t, showList) {
   const m = [], over = t.due && !t.done && (t.due < today());
+  if (showList && L(t.listId)?.prio) m.push(prioChip(L(t.listId).prio));
   if (showList) { m.push(`${esc(L(t.listId)?.emoji || '')} ${esc(L(t.listId)?.name || '')}`); if (L(t.listId)?.dir) m.push(dirChip(L(t.listId).dir)); }
   if (t.myDay === today() && ui.view !== 'myday') m.push('☀️ Mi día');
   if (t.steps.length) m.push(`${t.steps.filter(s => s.done).length} de ${t.steps.length}`);
@@ -286,7 +295,7 @@ function renderMain() {
   if (ui.noSec === undefined) ui.noSec = localStorage.getItem('todo.nosec') === '1';
   const secOk = !!(list && !ph && S.tasks.some(t => t.listId === list.id && !t.done && t.sec));
   let sub = v === 'myday' ? `<span class="sub">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : '';
-  if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${list?.dir ? dirChip(list.dir) + ' ' : ''}${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
+  if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${list?.dir ? dirChip(list.dir) + ' ' : ''}${list?.prio ? prioChip(list.prio) + ' ' : ''}${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
   const menus = {
     sort: SORTS.map(s => `<button class="${sortKey === s[0] ? 'on' : ''}" data-act="sort" data-k="${s[0]}">${sortKey === s[0] ? '✓ ' : ''}${s[1]}</button>`).join(''),
     list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button>${list && typeof faseInfo === 'function' && faseInfo(list) ? '<button data-act="newSuple">📋 Nueva supletoria con este modelo</button>' : ''}<button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
@@ -317,7 +326,7 @@ function renderMain() {
   const dl = ph ? ph.otherDone : done, doneSec = dl.length ? `<div class="secH" data-act="toggleDone" style="cursor:pointer">${dn ? '▾' : '▸'} Completadas <span class="ct">${dl.length}</span></div>${dn ? dl.map(t => row(t)).join('') : ''}` : '';
   const canAdd = !v.startsWith('q:');
   m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>${list ? esc((list.emoji || '') + ' ' + list.name) : esc(viewTitle(v))}${sub}</h1>${tools}</div>
-    ${fltBar(v)}${dirBar(v)}
+    ${fltBar(v)}${dirBar(v)}${prioBar(v)}
     ${canAdd ? `<div class="addbox"><span class="plus">＋</span><input type="text" id="addIn" placeholder="Añadir una tarea" autocomplete="off"><input type="date" id="addDue" value="${ui.newDue}" title="Fecha de vencimiento"><button class="sb" data-act="templates" title="Usar plantilla">📄</button><button class="sb" data-act="mailImport" title="Importar correo (.eml / .msg) o archivos">✉️</button><button class="sb ${ui.newStar ? 'on' : ''}" data-act="newStar" title="Importante">${ui.newStar ? '★' : '☆'}</button></div>` : ''}
     <div class="scroll" id="scroll">${sugg}${body}${doneSec}</div>`;
 }
@@ -421,7 +430,8 @@ document.addEventListener('click', async e => {
     case 'addDay': e.stopPropagation(); t.myDay = today(); save(); render(); break;
     case 'menu': ui.menu = ui.menu === b.dataset.m ? null : b.dataset.m; renderMain(); e.stopPropagation(); break;
     case 'fltToggle': ui.fltOpen = !ui.fltOpen; renderMain(); break;
-    case 'fltClr': { const f = (ui.flt ||= {})[ui.view]; if (f) Object.keys(f).forEach(k => { if (k !== 'dir') delete f[k]; }); renderMain(); break; }
+    case 'fltClr': { const f = (ui.flt ||= {})[ui.view]; if (f) Object.keys(f).forEach(k => { if (k !== 'dir' && k !== 'prio') delete f[k]; }); renderMain(); break; }
+    case 'prioFlt': { const f = ((ui.flt ||= {})[ui.view] ||= {}); if (b.dataset.d && f.prio !== b.dataset.d) f.prio = b.dataset.d; else delete f.prio; renderMain(); break; }
     case 'dirFlt': { const f = ((ui.flt ||= {})[ui.view] ||= {}); if (b.dataset.d && f.dir !== b.dataset.d) f.dir = b.dataset.d; else delete f.dir; renderMain(); break; }
     case 'sort': S.settings.sort[ui.view] = b.dataset.k; ui.menu = null; save(); renderMain(); break;
     case 'newList': openListDlg(); break;
@@ -576,6 +586,7 @@ function openListDlg(l) {
   $('#lfColors').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.color = b.dataset.val; draw(); } };
   $('#lfBgs').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.bg = b.dataset.val; draw(); } };
   $('#lfBgC').value = /^#/.test(lf.bg) ? lf.bg : '#dcebfa'; $('#lfBgC').oninput = e => { lf.bg = e.target.value; draw(); };
+  $('#lfPrio').innerHTML = '<option value="">Sin prioridad</option>' + PRIOS.map(p => `<option ${l?.prio === p ? 'selected' : ''}>${p}</option>`).join('');
   { const cur = l?.dir || ''; $('#lfDir').innerHTML = '<option value="">Sin dirección</option>' + [...DIRS, ...(cur && !DIRS.includes(cur) ? [cur] : [])].map(d => `<option ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join(''); }
   $('#lfGroup').innerHTML = '<option value="">Sin grupo</option>' + groups().map(g => `<option value="${g.id}" ${l && lgOf(l.id) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
   $('#listDlg').showModal(); $('#lfName').focus();
@@ -584,7 +595,8 @@ $('#listForm').addEventListener('submit', () => {
   const name = $('#lfName').value.trim(); if (!name) return;
   const data = { name, emoji: $('#lfEmoji').value.trim(), color: lf.color, bg: lf.bg };
   const dir = $('#lfDir').value; if (dir) data.dir = dir;
-  if (editingList) { Object.assign(editingList, data); if (!dir) delete editingList.dir; } else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
+  const prio = $('#lfPrio').value; if (prio) data.prio = prio;
+  if (editingList) { Object.assign(editingList, data); if (!dir) delete editingList.dir; if (!prio) delete editingList.prio; } else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
   { const lid = editingList ? editingList.id : ui.view.slice(5), g = $('#lfGroup').value; S.settings.listGroup ||= {}; if (g) S.settings.listGroup[lid] = g; else delete S.settings.listGroup[lid]; }
   save(); render();
 });
