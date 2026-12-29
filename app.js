@@ -316,7 +316,7 @@ function renderMain() {
   if (ui.noSec === undefined) ui.noSec = localStorage.getItem('todo.nosec') === '1';
   const secOk = !!(list && !ph && S.tasks.some(t => t.listId === list.id && !t.done && t.sec));
   let sub = v === 'myday' ? `<span class="sub">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : '';
-  if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${list?.dir ? dirChip(list.dir) + ' ' : ''}${list?.prio ? prioChip(list.prio) + ' ' : ''}${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
+  if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${list?.dir ? dirChip(list.dir) + ' ' : ''}${list?.prio ? prioChip(list.prio) + ' ' : ''}${list?.urg ? `<span class="dirc" style="--dc:${URGS[list.urg][2]}" title="Urgencia de la lista">🚨 ${URGS[list.urg][1]}</span> ` : ''}${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
   const menus = {
     sort: SORTS.map(s => `<button class="${sortKey === s[0] ? 'on' : ''}" data-act="sort" data-k="${s[0]}">${sortKey === s[0] ? '✓ ' : ''}${s[1]}</button>`).join(''),
     list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button>${list && typeof faseInfo === 'function' && faseInfo(list) ? '<button data-act="newSuple">📋 Nueva supletoria con este modelo</button>' : ''}<button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
@@ -621,17 +621,20 @@ function openListDlg(l) {
   $('#lfColors').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.color = b.dataset.val; draw(); } };
   $('#lfBgs').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.bg = b.dataset.val; draw(); } };
   $('#lfBgC').value = /^#/.test(lf.bg) ? lf.bg : '#dcebfa'; $('#lfBgC').oninput = e => { lf.bg = e.target.value; draw(); };
-  $('#lfPrio').value = prioN(l) || '';
+  $('#lfPrio').value = prioN(l) || ''; lfUrgV = l?.urg || 0; paintLfUrg();
   { const cur = l?.dir || ''; $('#lfDir').innerHTML = '<option value="">Sin dirección</option>' + [...DIRS, ...(cur && !DIRS.includes(cur) ? [cur] : [])].map(d => `<option ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join(''); }
   $('#lfGroup').innerHTML = '<option value="">Sin grupo</option>' + groups().map(g => `<option value="${g.id}" ${l && lgOf(l.id) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
   $('#listDlg').showModal(); $('#lfName').focus();
 }
+let lfUrgV = 0;
+const paintLfUrg = () => { $('#lfUrg').innerHTML = URGS.map(u => `<button type="button" class="dch ${lfUrgV === u[0] ? 'on' : ''}" data-u="${u[0]}" style="--dc:${u[2]}">${u[1]}</button>`).join(''); };
+$('#lfUrg').addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; lfUrgV = +b.dataset.u; paintLfUrg(); });
 $('#listForm').addEventListener('submit', () => {
   const name = $('#lfName').value.trim(); if (!name) return;
   const data = { name, emoji: $('#lfEmoji').value.trim(), color: lf.color, bg: lf.bg };
   const dir = $('#lfDir').value; if (dir) data.dir = dir;
-  const prio = parseInt($('#lfPrio').value) > 0 ? parseInt($('#lfPrio').value) : 0; if (prio) data.prio = prio;
-  if (editingList) { Object.assign(editingList, data); if (!dir) delete editingList.dir; if (!prio) delete editingList.prio; } else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
+  const prio = parseInt($('#lfPrio').value) > 0 ? parseInt($('#lfPrio').value) : 0; if (prio) data.prio = prio; if (lfUrgV) data.urg = lfUrgV;
+  if (editingList) { Object.assign(editingList, data); if (!dir) delete editingList.dir; if (!prio) delete editingList.prio; if (!lfUrgV) delete editingList.urg; } else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
   { const lid = editingList ? editingList.id : ui.view.slice(5), g = $('#lfGroup').value; S.settings.listGroup ||= {}; if (g) S.settings.listGroup[lid] = g; else delete S.settings.listGroup[lid]; }
   save(); render();
 });

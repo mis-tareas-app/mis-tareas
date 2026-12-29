@@ -611,3 +611,4 @@ tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 .cempty{font-size:13px;color:var(--mut);padding:8px 2px}
 .cin{display:flex;gap:6px;align-items:flex-end}.cin textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;background:var(--card);color:var(--fg);max-height:140px}
 .cin button{border:0;border-radius:10px;background:var(--accent);color:#fff;padding:8px 14px;cursor:pointer}
+.lfurg{display:flex;flex-direction:column;gap:4px;margin:6px 0;font-size:13px}.lfurg .urgs{display:flex;gap:6px;flex-wrap:wrap}
