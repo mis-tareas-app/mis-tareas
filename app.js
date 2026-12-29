@@ -216,8 +216,7 @@ function listsSide(nav) {
 const fltOf = v => (ui.flt ||= {})[v] || {};
 const fltN = v => Object.entries(fltOf(v)).filter(([k, x]) => k !== 'dir' && x).length;
 function dirBar(v) {
-  if (v.startsWith('list:')) return '';
-  const used = [...new Set(viewTasks(v).map(t => L(t.listId)?.dir).filter(Boolean))].sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b)); if (!used.length) return '';
+  const used = [...new Set((v.startsWith('list:') ? S.lists : viewTasks(v).map(t => L(t.listId) || {})).map(x => x.dir).filter(Boolean))].sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b)); if (!used.length) return '';
   const cur = fltOf(v).dir || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="dirFlt" data-d="${esc(d)}" style="--dc:${col}" title="${esc(d)}">${esc(txt)}</button>`;
   return `<div class="dirbar"><span>Dirección:</span>${ch('', 'Todas', '#757575')}${used.map(d => ch(d, dirShort(d), dirCol(d))).join('')}${ch('__none', 'Sin dirección', '#9e9e9e')}</div>`;
 }
