@@ -422,7 +422,7 @@ function renderShare() {
 }
 function renderNotifs() {
   const n = cloud.notifs || [];
-  $('#notifList').innerHTML = n.length ? n.map(x => `<div class="nt ${x.read ? '' : 'new'}" data-act="notifOpen" data-tid="${esc(x.task_id || '')}"><span>${{ done: '✅', assign: '👤', change: '✏️', del: '🗑️', chat: '💬' }[x.type] || '☑️'}</span><div><div>${esc(x.text)}</div><small>${new Date(x.created_at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div></div>`).join('') : '<p class="hint">Sin avisos.</p>';
+  $('#notifList').innerHTML = n.length ? n.map(x => `<div class="nt ${x.read ? '' : 'new'}" data-act="notifOpen" data-type="${esc(x.type || '')}" data-tid="${esc(x.task_id || '')}"><span>${{ done: '✅', assign: '👤', change: '✏️', del: '🗑️', chat: '💬', chatl: '💬' }[x.type] || '☑️'}</span><div><div>${esc(x.text)}</div><small>${new Date(x.created_at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</small></div></div>`).join('') : '<p class="hint">Sin avisos.</p>';
 }
 const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
 const shouldSync = t => !cloud.on || (t.assignees.length ? t.assignees.some(a => a.email === cloud.me) : (!t.createdBy || t.createdBy === cloud.me));
@@ -514,7 +514,7 @@ document.addEventListener('click', async e => {
     case 'loadContacts': { toast('Pidiendo permiso a Google…'); gContactsLoad().then(n => { toast(n + ' contactos cargados'); renderShare(); }).catch(e => toast('No se pudo: ' + e.message)); break; }
     case 'memberDel': { const l = L(ui.view.slice(5)); l.members = l.members.filter(m => m.email !== b.closest('.mem').dataset.e); save(); renderShare(); break; }
     case 'notifs': renderNotifs(); $('#notifDlg').showModal(); cloud.markRead?.(); break;
-    case 'notifOpen': { const nt = T(b.dataset.tid); $('#notifDlg').close(); if (nt) { ui.view = 'list:' + nt.listId; ui.sel = nt.id; render(); } break; }
+    case 'notifOpen': { if (b.dataset.type === 'chatl' && L(b.dataset.tid)) { $('#notifDlg').close(); ui.view = 'chat:' + b.dataset.tid; ui.sel = null; render(); break; } const nt = T(b.dataset.tid); $('#notifDlg').close(); if (nt) { ui.view = 'list:' + nt.listId; ui.sel = nt.id; render(); } break; }
     case 'logout': cloud.logout(); break;
     case 'calPrev': case 'calNext': { const k = act === 'calPrev' ? -1 : 1, v = ui.calView || 'month'; ui.calSel = v === 'month' ? shiftMonth(ui.calSel.slice(0, 7), k) + '-01' : addDays(ui.calSel, k * (v === 'week' ? 7 : 1)); ui.newDue = ui.calSel; renderMain(); break; }
     case 'calView': ui.calView = b.dataset.v; localStorage.setItem('todo.calView', ui.calView); renderMain(); break;

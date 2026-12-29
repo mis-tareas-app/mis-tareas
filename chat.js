@@ -59,7 +59,7 @@
     if (t) to = [t.coordinator, t.createdBy, ...t.assignees.map(a => a.email)].filter(Boolean).map(e => e.toLowerCase()).filter(e => members.includes(e));
     to = [...new Set(to)].filter(e => e !== cloud.me); if (!to.length) return;
     const txt = `${pn(cloud.me)} ${t ? 'comentó en' : 'escribió en'} «${t ? t.title : l.name}»: ${body.length > 80 ? body.slice(0, 80) + '…' : body}`;
-    const { error } = await cloud.sb.from('notifications').insert(to.map(e => ({ to_email: e, from_email: cloud.me, type: 'chat', task_id: tid || null, text: txt })));
+    const { error } = await cloud.sb.from('notifications').insert(to.map(e => ({ to_email: e, from_email: cloud.me, type: t ? 'chat' : 'chatl', task_id: tid || lid, text: txt })));
     if (error) console.warn('chat notify', error);
   }
 
