@@ -186,11 +186,13 @@ function renderCal(m) {
   m.dataset.bg = 'none'; m.style.background = '';
   const view = ui.calView ||= localStorage.getItem('todo.calView') || 'month';
   ui.calSel ||= today(); ui.calMonth = ui.calSel.slice(0, 7); if (!ui.newDue) ui.newDue = ui.calSel;
-  const by = {}; S.tasks.filter(t => t.due && (ui.calDone || !t.done)).forEach(t => (by[t.due] ||= []).push(t));
+  const by = {}, over = new Set(), td0 = today();
+  S.tasks.filter(t => t.due && (ui.calDone || !t.done)).forEach(t => { const d = !t.done && t.due < td0 ? td0 : t.due; if (d !== t.due) over.add(t.id); (by[d] ||= []).push(t); });
   const sortT = a => [...a].sort((p, q) => (p.time || '99').localeCompare(q.time || '99'));
   const ln = t => L(t.listId)?.name || '';
-  const chip = (t, full) => `<div class="cchip ${t.done ? 'dn' : ''} ${full ? 'full' : ''}" draggable="true" data-id="${t.id}" data-act="dash" data-do="open" style="--sc:${ST[statusOf(t)][1]}" title="${esc(t.title)} · ${esc(ln(t))}">${t.time ? `<b>${t.time}</b> ` : ''}${esc(t.title)}${full ? `<small>${esc(ln(t))}</small>` : ''}</div>`;
-  const evc = (e, full) => `<a class="cchip gev ${full ? 'full' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener" data-act="noop" style="--sc:${esc(e.color)}" title="${esc(e.title)} · ${esc(e.cal)}">${e.time ? `<b>${e.time}</b> ` : ''}${esc(e.title)}${full ? `<small>${esc(e.cal)}</small>` : ''}</a>`;
+  const odTxt = t => over.has(t.id) ? `<em class="od" title="Atrasada: vencía el ${esc(fmtDate(t.due))}">⏪ ${esc(fmtDate(t.due))}</em> ` : '', tk = t => `<i class="tk">${t.done ? '✔' : '○'}</i>`;
+  const chip = (t, full) => `<div class="cchip task ${t.done ? 'dn' : ''} ${over.has(t.id) ? 'late' : ''} ${full ? 'full' : ''}" draggable="true" data-id="${t.id}" data-act="dash" data-do="open" style="--sc:${ST[statusOf(t)][1]}" title="${esc(t.title)} · ${esc(ln(t))}">${tk(t)}${t.time && !over.has(t.id) ? `<b>${t.time}</b> ` : ''}${odTxt(t)}${esc(t.title)}${full ? `<small>${esc(ln(t))}</small>` : ''}</div>`;
+  const evc = (e, full) => `<a class="cchip gev ${lum(e.color) > 170 ? 'lt' : ''} ${full ? 'full' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener" data-act="noop" style="--sc:${esc(e.color)}" title="${esc(e.title)} · ${esc(e.cal)}">${e.time ? `<b>${e.time}</b> ` : ''}${esc(e.title)}${full ? `<small>${esc(e.cal)}</small>` : ''}</a>`;
   const HH = 48, hm = s => { const [h, mi] = s.split(':').map(Number); return h * 60 + mi; };
   const lum = c => { const h = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!h) return 0; const n = parseInt(h[1], 16); return (n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114; };
   const place = evs => {
@@ -203,13 +205,13 @@ function renderCal(m) {
     const pos = v => `top:${v.s * HH / 60}px;height:${(v.e - v.s) * HH / 60 - 2}px;left:calc(${v.c / v.n * 100}% + 1px);width:calc(${100 / v.n}% - 3px)`;
     const hd = days.map(ds => { const dt = parseD(ds); return `<div class="tg-dh ${ds === today() ? 'tod' : ''} ${ds === ui.calSel ? 'sel' : ''}" data-day="${ds}" data-act="calDay"><span>${dt.toLocaleDateString('es-ES', { weekday: 'short' }).replace('.', '')}</span><b data-act="calOpenDay" data-day="${ds}">${dt.getDate()}</b></div>`; }).join('');
     const isAll = e => e.allDay || !e.t0;
-    const ad = days.map(ds => `<div class="tg-ad ${ds === today() ? 'tod' : ''}" data-day="${ds}" data-act="calDay">${sortT((by[ds] || []).filter(t => !t.time)).map(t => chip(t)).join('')}${(window.gevFor?.(ds) || []).filter(isAll).map(e => evc(e)).join('')}</div>`).join('');
+    const ad = days.map(ds => `<div class="tg-ad ${ds === today() ? 'tod' : ''}" data-day="${ds}" data-act="calDay">${sortT((by[ds] || []).filter(t => !t.time || over.has(t.id))).map(t => chip(t)).join('')}${(window.gevFor?.(ds) || []).filter(isAll).map(e => evc(e)).join('')}</div>`).join('');
     const cols = days.map(ds => {
       const evs = [];
-      (by[ds] || []).filter(t => t.time).forEach(t => { const s = hm(t.time); evs.push({ s, e: Math.min(1440, s + 60), t }); });
+      (by[ds] || []).filter(t => t.time && !over.has(t.id)).forEach(t => { const s = hm(t.time); evs.push({ s, e: Math.min(1440, s + 60), t }); });
       (window.gevFor?.(ds) || []).filter(e => !isAll(e)).forEach(e => { const s = hm(e.t0), en = e.t1 ? hm(e.t1) : 1440; if (en > s) evs.push({ s, e: Math.min(1440, Math.max(en, s + 30)), g: e }); });
       const html = place(evs).map(v => v.t
-        ? `<div class="tgev ${v.t.done ? 'dn' : ''}" draggable="true" data-id="${v.t.id}" data-act="dash" data-do="open" style="${pos(v)};--sc:${ST[statusOf(v.t)][1]}" title="${esc(v.t.title)} · ${esc(ln(v.t))}"><b>${v.t.time}</b> ${esc(v.t.title)}<small>${esc(ln(v.t))}</small></div>`
+        ? `<div class="tgev task ${v.t.done ? 'dn' : ''}" draggable="true" data-id="${v.t.id}" data-act="dash" data-do="open" style="${pos(v)};--sc:${ST[statusOf(v.t)][1]}" title="${esc(v.t.title)} · ${esc(ln(v.t))}">${tk(v.t)}<b>${v.t.time}</b> ${esc(v.t.title)}<small>${esc(ln(v.t))}</small></div>`
         : `<a class="tgev gev ${lum(v.g.color) > 170 ? 'lt' : ''}" href="${esc(v.g.link)}" target="_blank" rel="noopener" data-act="noop" style="${pos(v)};--sc:${esc(v.g.color)}" title="${esc(v.g.title)} · ${esc(v.g.cal)}"><b>${v.g.t0}${v.g.t1 ? '–' + v.g.t1 : ''}</b> ${esc(v.g.title)}<small>${esc(v.g.cal)}</small></a>`).join('');
       return `<div class="tg-col ${ds === today() ? 'tod' : ''}" data-day="${ds}" data-act="calDay">${html}${ds === today() ? `<div class="tg-now" style="top:${nowM * HH / 60}px"></div>` : ''}</div>`;
     }).join('');

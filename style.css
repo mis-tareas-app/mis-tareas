@@ -619,3 +619,13 @@ tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 #notifList .nt{font-size:16px;line-height:1.4;padding:12px 10px;gap:12px}#notifList .nt small{font-size:13px}
 #toast{font-size:17px;padding:14px 22px;max-width:min(640px,92vw)}
 .cloudBadge button[data-act=notifs]{font-size:26px;line-height:1;padding:4px 8px;vertical-align:middle}.cloudBadge button[data-act=notifs] b{font-size:16px;vertical-align:middle}
+
+/* calendario: eventos (relleno de color) frente a tareas (con círculo, fondo claro) */
+a.cchip.gev{background:var(--sc);color:#fff;border:0;box-shadow:none;border-radius:6px}
+a.cchip.gev.lt{color:#1f1f1f}a.cchip.gev small{color:inherit;opacity:.85}
+.cchip.task{background:color-mix(in srgb,var(--sc) 12%,var(--card));color:var(--fg);box-shadow:inset 3px 0 0 var(--sc)}
+.tgev.task{background:color-mix(in srgb,var(--sc) 14%,var(--card));color:var(--fg);box-shadow:inset 3px 0 0 var(--sc),0 0 0 1.5px var(--card)}
+.tk{font-style:normal;font-size:.95em;margin-right:4px;color:var(--sc);font-weight:700}
+.cchip.task.dn .tk{color:var(--mut)}
+.cchip.late{background:color-mix(in srgb,#e53935 10%,var(--card));box-shadow:inset 3px 0 0 #e53935}
+.od{font-style:normal;font-size:.85em;color:#e53935;font-weight:600}
