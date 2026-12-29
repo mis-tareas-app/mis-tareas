@@ -429,6 +429,14 @@ document.addEventListener('click', async e => {
   const rowEl = e.target.closest('.task'), t = rowEl ? T(rowEl.dataset.id) : null, sel = T(ui.sel);
   switch (act) {
     case 'theme': { const dk = S.settings.theme === 'dark' || (S.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); S.settings.theme = dk ? 'light' : 'dark'; save(); applyTheme(); renderSide(); break; }
+    case 'phDoneAll': {
+      e.stopPropagation(); const list = L(ui.view.slice(5)), i = +b.dataset.i;
+      const ts = S.tasks.filter(x => x.listId === list.id && (c => c && FASES.findIndex(f => f[1](c)) === i)(codeOf(x))), pend = ts.filter(x => !x.done), undo = !pend.length;
+      const target = undo ? ts : pend.filter(canManage);
+      if (!target.length) { toast('No tienes permiso para cerrar estas tareas'); break; }
+      if (!confirm(undo ? `¿Desmarcar las ${ts.length} tareas de la fase «${FASES[i][0]}»?` : `¿Marcar como hechas ${target.length} tareas de la fase «${FASES[i][0]}»?`)) break;
+      target.forEach(x => { x.done = !undo; x.completedAt = undo ? null : Date.now(); queueSync(x.id); });
+      save(); render(); toast(undo ? 'Fase desmarcada' : `${target.length} tareas marcadas como hechas`); break; }
     case 'phToggle': ui.noPh = !ui.noPh; localStorage.setItem('todo.noph', ui.noPh ? '1' : '0'); renderMain(); break;
     case 'phOpen': { const lid = ui.view.slice(5), k = lid + ':' + b.dataset.i, cur = (ui.phOpen ||= {})[k] ?? (+b.dataset.i === faseInfo(L(lid)).fase); ui.phOpen[k] = !cur; renderMain(); break; }
     case 'phGo': { (ui.phOpen ||= {})[ui.view.slice(5) + ':' + b.dataset.i] = true; renderMain(); document.getElementById('ph' + b.dataset.i)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }

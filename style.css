@@ -598,3 +598,4 @@ tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
 .grp .gl{padding-left:6px;border-top:1px dashed color-mix(in srgb,var(--mut,#888) 35%,transparent);margin-top:3px;padding-top:3px}
 /* alinear las barras Dirección/Prioridad con el resto del contenido */
 #main>.dirbar{width:calc(100% - 88px);max-width:812px;max-width:calc(var(--mw,900px) - 88px);margin:0 auto 6px;padding:2px 0}
+.phh .phall{margin-left:8px;border:1.5px solid var(--fc,#888);background:transparent;color:var(--fc,#888);border-radius:50%;width:24px;height:24px;line-height:20px;padding:0;font-size:14px;cursor:pointer;flex:none}.phh .phall:hover,.phh .phall.all{background:var(--fc,#888);color:#fff}
