@@ -389,7 +389,7 @@ function renderDetail() {
   <div class="dfoot"><span>Creada ${new Date(t.created).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}${t.completedAt ? ' · Completada ' + new Date(t.completedAt).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }) : ''}</span><button data-act="saveTpl">📄 Guardar como plantilla</button><button class="del" data-act="delSel" title="Eliminar tarea">🗑</button></div>`;
   const g = () => autoGrow($('textarea[data-f=title]', d)); requestAnimationFrame(g); setTimeout(g, 220);
 }
-function knownContacts(l) { const have = new Set((l.members || []).map(m => m.email)); return (typeof gcon !== 'undefined' ? gcon.list : []).filter(c => !have.has(c.e) && c.e !== cloud.me); }
+function knownContacts(l) { const have = new Set((l.members || []).map(m => m.email)); return [...(S.settings.equipo || []), ...(typeof gcon !== 'undefined' ? gcon.list : [])].filter(c => !have.has(c.e) && c.e !== cloud.me); }
 function knownEmails(l) { const have = new Set((l.members || []).map(m => m.email)); const all = new Set(); S.lists.forEach(x => (x.members || []).forEach(m => { if (m.email && m.email !== cloud.me && !have.has(m.email)) all.add(m.email); })); return [...all].sort(); }
 function renderShare() {
   const l = L(ui.view.slice(5)); if (!l) return; const own = l.owner === cloud.meId;
