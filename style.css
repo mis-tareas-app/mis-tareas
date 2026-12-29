@@ -587,3 +587,5 @@ html[data-style=rem] .addbox{background:var(--card);border:0;border-radius:12px;
 .dirbar.gdir{padding:2px 6px 6px;gap:4px}.dirbar.gdir .dch{padding:0 7px;font-size:11px}
 .grp .gh .x.fon{color:var(--accent,#2d6fc4);opacity:1;font-weight:700}
 .nav .pbadge{font-size:10px;font-weight:700;color:#7b1fa2;margin-left:4px;white-space:nowrap}
+.fcard.hasdir{background:color-mix(in srgb,var(--dc) 16%,var(--card,var(--bg)))}
+tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
