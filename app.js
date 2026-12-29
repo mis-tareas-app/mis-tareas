@@ -368,7 +368,7 @@ function renderMain() {
   const dl = ph ? ph.otherDone : done, doneSec = dl.length ? `<div class="secH" data-act="toggleDone" style="cursor:pointer">${dn ? '▾' : '▸'} Completadas <span class="ct">${dl.length}</span></div>${dn ? dl.map(t => row(t)).join('') : ''}` : '';
   const canAdd = !v.startsWith('q:');
   m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>${list ? esc((list.emoji || '') + ' ' + list.name) : esc(viewTitle(v))}${sub}</h1>${tools}</div>
-    ${fltBar(v)}${dirBar(v)}${urgBar(v)}${prioBar(v)}
+    ${fltBar(v)}${urgBar(v)}${prioBar(v)}
     ${canAdd ? `<div class="addbox"><span class="plus">＋</span><input type="text" id="addIn" placeholder="Añadir una tarea" autocomplete="off"><input type="date" id="addDue" value="${ui.newDue}" title="Fecha de vencimiento"><button class="sb" data-act="templates" title="Usar plantilla">📄</button><button class="sb" data-act="mailImport" title="Importar correo (.eml / .msg) o archivos">✉️</button><button class="sb ${ui.newStar ? 'on' : ''}" data-act="newStar" title="Importante">${ui.newStar ? '★' : '☆'}</button></div>` : ''}
     <div class="scroll" id="scroll">${sugg}${body}${doneSec}</div>`;
 }
