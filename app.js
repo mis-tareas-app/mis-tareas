@@ -73,7 +73,7 @@ function canManage(t) { return !cloud.on || !t.coordinator || t.coordinator === 
 const allTags = () => [...new Set(S.tasks.flatMap(t => t.tags))].sort((a, b) => a.localeCompare(b, 'es'));
 const TAGPAL = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const tagColor = tg => S.settings.tagColors[tg] || TAGPAL[[...tg].reduce((a, c) => a + c.charCodeAt(0), 0) % TAGPAL.length];
-let ui = { view: 'myday', sel: null, showDone: {}, sugg: false, menu: null, q: '', newDue: '', newStar: false };
+let ui = { calDone: true, view: 'myday', sel: null, showDone: {}, sugg: false, menu: null, q: '', newDue: '', newStar: false };
 const T = id => S.tasks.find(t => t.id === id);
 const L = id => S.lists.find(l => l.id === id);
 
