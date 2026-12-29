@@ -138,7 +138,9 @@ const dirChip = d => d ? `<span class="dirc ${['Dirección Médica', 'Dirección
 const prioN = x => { const n = parseInt(x?.prio); return n > 0 ? n : 0; };
 const prioVals = ls => [...new Set(ls.map(prioN).filter(Boolean))].sort((a, b) => a - b);
 const prioChip = p => p ? `<span class="dirc" style="--dc:#7b1fa2" title="Prioridad ${esc(p)}">⚑ ${esc(p)}</span>` : '';
-const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección'], ['prio', 'Prioridad']];
+const URGS = [[0, 'Sin urgencia', '#9e9e9e'], [1, 'Baja', '#43a047'], [2, 'Media', '#fb8c00'], [3, 'Alta', '#e53935']];
+const urgChip = t => t.urg > 0 ? `<span class="dirc" style="--dc:${URGS[t.urg][2]}" title="Urgencia ${URGS[t.urg][1].toLowerCase()}">🚨 ${URGS[t.urg][1]}</span>` : '';
+const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección'], ['prio', 'Prioridad'], ['urg', 'Urgencia']];
 function sorted(arr, key) {
   const a = [...arr], cmp = {
     manual: (x, y) => (x.order ?? 0) - (y.order ?? 0),
@@ -146,6 +148,7 @@ function sorted(arr, key) {
     due: (x, y) => (x.due || '9999') .localeCompare(y.due || '9999') || (x.time || '').localeCompare(y.time || ''),
     alpha: (x, y) => x.title.localeCompare(y.title, 'es'),
     created: (x, y) => y.created - x.created,
+    urg: (x, y) => (y.urg || 0) - (x.urg || 0) || (x.order ?? 0) - (y.order ?? 0),
     prio: (x, y) => { const f = t => prioN(L(t.listId)) || 1e9; return f(x) - f(y) || (x.order ?? 0) - (y.order ?? 0); },
     dir: (x, y) => { const a = L(x.listId)?.dir || '', b = L(y.listId)?.dir || '', ia = a ? DIRS.indexOf(a) : 99, ib = b ? DIRS.indexOf(b) : 99; return (ia < 0 ? 98 : ia) - (ib < 0 ? 98 : ib) || (x.order ?? 0) - (y.order ?? 0); },
   }[key] || ((x, y) => (x.order ?? 0) - (y.order ?? 0));
@@ -237,6 +240,7 @@ function listFlt(ts, v) {
     && (!f.who || t.assignees.some(a => a.email === f.who))
     && (!f.dir || (f.dir === '__none' ? !L(t.listId)?.dir : L(t.listId)?.dir === f.dir))
     && (!f.prio || (f.prio === '__none' ? !prioN(L(t.listId)) : String(prioN(L(t.listId))) === f.prio))
+    && (!f.urg || (f.urg === '0' ? !t.urg : String(t.urg || 0) === f.urg))
     && (!f.imp || t.important)
     && (!f.date || (f.date === 'none' ? !t.due : t.due && (f.date === 'late' ? t.due < t0 && !t.done : f.date === 'today' ? t.due === t0 : f.date === 'week' ? t.due >= t0 && t.due <= addDays(t0, 7) : t.due >= t0 && t.due <= addDays(t0, 31)))));
 }
@@ -248,6 +252,7 @@ function fltBar(v) {
     <label>Estado${o('st', [['', 'Todas'], ['pend', 'Pendientes'], ['doing', 'En curso'], ['wait', 'En espera'], ['todo', 'Sin empezar'], ['late', 'Atrasadas'], ['done', 'Completadas']])}</label>
     <label>Vencimiento${o('date', [['', 'Cualquiera'], ['late', 'Atrasadas'], ['today', 'Hoy'], ['week', 'Próximos 7 días'], ['month', 'Próximos 31 días'], ['none', 'Sin fecha']])}</label>
     ${allTags().length ? `<label>Temática${o('tag', [['', 'Todas'], ...allTags().map(g => [g, g])])}</label>` : ''}
+    <label>Urgencia${o('urg', [['', 'Todas'], ['3', 'Alta'], ['2', 'Media'], ['1', 'Baja'], ['0', 'Sin urgencia']])}</label>
     ${ppl.length ? `<label>Persona${o('who', [['', 'Todas'], ...ppl.map(e => [e, nameOf(e)])])}</label>` : ''}
     <label class="chkl"><input type="checkbox" data-lf="imp" ${f.imp ? 'checked' : ''}> ⭐ Importantes</label>
     ${fltN(v) ? '<button class="pill" data-act="fltClr">✕ Quitar filtros</button>' : ''}</div>`;
@@ -262,6 +267,7 @@ function metaOf(t, showList) {
   const m = [], over = t.due && !t.done && (t.due < today());
   if (showList && L(t.listId)?.prio) m.push(prioChip(L(t.listId).prio));
   if (showList) { m.push(`${esc(L(t.listId)?.emoji || '')} ${esc(L(t.listId)?.name || '')}`); if (L(t.listId)?.dir) m.push(dirChip(L(t.listId).dir)); }
+  if (t.urg > 0) m.push(urgChip(t));
   if (t.myDay === today() && ui.view !== 'myday') m.push('☀️ Mi día');
   if (t.steps.length) m.push(`${t.steps.filter(s => s.done).length} de ${t.steps.length}`);
   t.tags.forEach(g => m.push(`<span class="tg" style="--tc:${tagColor(g)}">${esc(g)}</span>`));
@@ -372,6 +378,7 @@ function renderDetail() {
   <div class="dsec"><div class="dtitle"><button class="chk" data-act="toggleSel" style="${t.done ? 'background:var(--accent);border-color:var(--accent);color:#fff' : ''}">✓</button><textarea rows="1" data-f="title">${esc(t.title)}</textarea><button class="star ${t.important ? 'on' : ''}" data-act="starSel">${t.important ? '★' : '☆'}</button></div>
     <div id="steps">${t.steps.map(stepRow).join('')}</div>
     <div class="addstep"><input type="text" id="stepIn" placeholder="＋ Añadir paso" autocomplete="off"></div></div>${progBlock(t)}
+  <div class="dsec"><div class="drow"><span class="ic">🚨</span><div class="grow urgs">${URGS.map(u => `<button class="dch ${(t.urg || 0) === u[0] ? 'on' : ''}" data-act="urgSet" data-u="${u[0]}" style="--dc:${u[2]}">${u[1]}</button>`).join('')}</div></div></div>
   <div class="dsec"><div class="drow ${t.myDay === today() ? 'on' : ''}"><span class="ic">☀️</span><button class="grow" data-act="myDaySel" style="text-align:left">${t.myDay === today() ? 'Añadida a Mi día' : 'Añadir a Mi día'}</button>${t.myDay === today() ? '<button class="x" data-act="myDaySel">✕</button>' : ''}</div></div>
   <div class="dsec">
     <div class="drow ${t.reminder ? 'on' : ''}"><span class="ic">🔔</span><div class="grow"><input type="datetime-local" data-f="reminder" value="${esc(t.reminder)}">${t.reminder ? '' : '<span class="tmeta">Recordarme</span>'}</div>${t.reminder ? '<button class="x" data-act="clr" data-k="reminder">✕</button>' : ''}</div>
@@ -421,6 +428,7 @@ document.addEventListener('click', async e => {
     case 'burger': if (innerWidth > 860) { document.body.classList.remove('noside'); localStorage.removeItem('todo.noside'); } else document.body.classList.add('side'); break;
     case 'sideHide': document.body.classList.add('noside'); localStorage.setItem('todo.noside', '1'); break;
     case 'toggle': e.stopPropagation(); toggleDone(t); break;
+    case 'urgSet': { const u = +b.dataset.u; if (!sel) break; if (u) sel.urg = u; else delete sel.urg; save(); render(); break; }
     case 'star': e.stopPropagation(); t.important = !t.important; save(); render(); break;
     case 'open': ui.sel = t.id; render(); break;
     case 'closeDet': ui.sel = null; render(); break;

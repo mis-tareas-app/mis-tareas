@@ -589,3 +589,4 @@ html[data-style=rem] .addbox{background:var(--card);border:0;border-radius:12px;
 .nav .pbadge{font-size:10px;font-weight:700;color:#7b1fa2;margin-left:4px;white-space:nowrap}
 .fcard.hasdir{background:color-mix(in srgb,var(--dc) 16%,var(--card,var(--bg)))}
 tr.hasdir>td{background:color-mix(in srgb,var(--dc) 14%,transparent)}
+.urgs{display:flex;gap:5px;flex-wrap:wrap}
