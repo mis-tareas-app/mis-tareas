@@ -58,6 +58,19 @@ const gcid = () => S.settings.clientId || window.TODO_CONFIG?.googleClientId || 
 const inboxId = () => (S.lists.find(l => l.inbox) || S.lists[0] || {}).id;
 const ME = () => cloud.me || 'yo';
 const mailUrl = (to, su, body) => `https://mail.google.com/mail/?view=cm&fs=1&authuser=${encodeURIComponent(cloud.me || '')}&to=${encodeURIComponent(to).replace(/%2C/g, ',')}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
+async function sendMail(to, su, body) {
+  const api = window.TODO_CONFIG?.mailApi;
+  if (api && cloud.on) {
+    if (!confirm(`¿Enviar este correo ahora desde ${cloud.me} a ${to}?\n\nAsunto: ${su}`)) return;
+    try {
+      const { data } = await cloud.sb.auth.getSession();
+      const r = await (await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token: data.session.access_token, to, subject: su, body }) })).json();
+      if (r.ok) { toast(`✉️ Correo enviado a ${to}`); return; }
+      toast('No se pudo enviar solo (' + (r.error || 'error') + '). Abro Gmail.');
+    } catch (e) { toast('No se pudo enviar solo. Abro Gmail.'); }
+  }
+  window.open(mailUrl(to, su, body), '_blank');
+}
 const nameOf = e => e === cloud.me ? 'Yo' : (e || '').split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const initials = e => nameOf(e).split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const hueOf = e => [...(e || '')].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
@@ -376,7 +389,7 @@ function mailRem(t, s) {
   const fin = t.due ? `Fecha límite: ${fmtDate(t.due)}${t.time ? ' ' + t.time : ''}` : '';
   const ln = L(t.listId)?.name || '';
   const body = [`Lista: ${ln}`, `Tarea: ${t.title}`, s ? `Paso pendiente: ${s.t}` : '', t.start ? `Inicio: ${fmtDate(t.start)}` : '', fin, t.wait ? `En espera de: ${t.wait}` : '', `Progreso: ${prog(t).pct}%`, t.steps.length ? '\nPasos:\n' + t.steps.slice(0, 30).map(x => `${x.done ? '[x]' : '[ ]'} ${x.t}${s && x.id === s.id ? '   <-- este' : ''}`).join('\n') : '', t.note ? `\nNotas: ${t.note}` : '', `\nVer en Mis Tareas: ${location.origin + location.pathname}`].filter(Boolean).join('\n');
-  window.open(mailUrl(to, `Recordatorio: ${s ? s.t + ' · ' : ''}${t.title}${ln ? ' (' + ln + ')' : ''}`, body), '_blank');
+  sendMail(to, `Recordatorio: ${s ? s.t + ' · ' : ''}${t.title}${ln ? ' (' + ln + ')' : ''}`, body);
 }
 function datesBlock(t) {
   const n = days(t), d = dayNow(t), p = prog(t);
@@ -510,10 +523,11 @@ document.addEventListener('click', async e => {
     case 'coordSet': sel.coordinator = b.closest('.prow').dataset.e; save(); render(); break;
     case 'share': ui.menu = null; renderMain(); renderShare(); $('#shareDlg').showModal(); break;
     case 'inviteAdd': { const l = L(ui.view.slice(5)), em = $('#invEmail').value.trim().toLowerCase(); if (!/^\S+@\S+\.\S+$/.test(em)) return toast('Correo no válido'); if (l.members.some(m => m.email === em)) return toast('Ya es miembro'); l.members.push({ email: em, role: 'member' }); save(); renderShare(); renderSide();
-      $('#invMail').innerHTML = `<a class="pill" target="_blank" rel="noopener" href="${mailUrl(em, 'Te he compartido la lista «' + l.name + '»', 'Entra con tu cuenta de Google (' + em + ') aquí: ' + location.origin + location.pathname)}">✉️ Avisar a ${esc(em)} por correo</a>`; break; }
+      $('#invMail').innerHTML = `<a class="pill" href="#" data-act="invSend" data-to="${esc(em)}" data-su="${esc('Te he compartido la lista «' + l.name + '»')}" data-body="${esc('Entra con tu cuenta de Google (' + em + ') aquí: ' + location.origin + location.pathname)}">✉️ Avisar a ${esc(em)} por correo</a>`; break; }
     case 'loadContacts': { toast('Pidiendo permiso a Google…'); gContactsLoad().then(n => { toast(n + ' contactos cargados'); renderShare(); }).catch(e => toast('No se pudo: ' + e.message)); break; }
     case 'memberDel': { const l = L(ui.view.slice(5)); l.members = l.members.filter(m => m.email !== b.closest('.mem').dataset.e); save(); renderShare(); break; }
     case 'notifs': renderNotifs(); $('#notifDlg').showModal(); cloud.markRead?.(); break;
+    case 'invSend': e.preventDefault(); sendMail(b.dataset.to, b.dataset.su, b.dataset.body); break;
     case 'notifOpen': { if (b.dataset.type === 'chatl' && L(b.dataset.tid)) { $('#notifDlg').close(); ui.view = 'chat:' + b.dataset.tid; ui.sel = null; render(); break; } const nt = T(b.dataset.tid); $('#notifDlg').close(); if (nt) { ui.view = 'list:' + nt.listId; ui.sel = nt.id; render(); } break; }
     case 'logout': cloud.logout(); break;
     case 'calPrev': case 'calNext': { const k = act === 'calPrev' ? -1 : 1, v = ui.calView || 'month'; ui.calSel = v === 'month' ? shiftMonth(ui.calSel.slice(0, 7), k) + '-01' : addDays(ui.calSel, k * (v === 'week' ? 7 : 1)); ui.newDue = ui.calSel; renderMain(); break; }
