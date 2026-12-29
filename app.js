@@ -203,11 +203,11 @@ function renderSide() {
 }
 // Grupos de listas (como en To Do): son personales, se guardan en los ajustes de cada persona.
 const groups = () => (S.settings.groups ||= []), lgOf = id => (S.settings.listGroup ||= {})[id];
-const GSORT = [['', 'Orden manual'], ['name', 'Alfabético (A-Z)'], ['namez', 'Alfabético (Z-A)'], ['done', 'Más completadas primero'], ['todo', 'Menos completadas primero'], ['prio', 'Prioridad (1 primero)']];
+const GSORT = [['', 'Orden manual'], ['name', 'Alfabético (A-Z)'], ['namez', 'Alfabético (Z-A)'], ['done', 'Más completadas primero'], ['todo', 'Menos completadas primero'], ['prio', 'Prioridad (1 primero)'], ['dir', 'Dirección']];
 const pctOf = l => { const a = S.tasks.filter(t => t.listId === l.id); return a.length ? a.filter(t => t.done).length / a.length : 0; };
 function gSorted(ls, k) {
   if (!k) return ls;
-  const c = { prio: (a, b) => (prioN(a) || 1e9) - (prioN(b) || 1e9) || a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), name: (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), namez: (a, b) => b.name.localeCompare(a.name, 'es', { sensitivity: 'base', numeric: true }), done: (a, b) => pctOf(b) - pctOf(a), todo: (a, b) => pctOf(a) - pctOf(b), pend: (a, b) => S.tasks.filter(t => t.listId === b.id && !t.done).length - S.tasks.filter(t => t.listId === a.id && !t.done).length }[k];
+  const c = { dir: (a, b) => { const f = l => { const i = DIRS.indexOf(l.dir || ''); return l.dir ? (i < 0 ? 98 : i) : 99; }; return f(a) - f(b) || a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }); }, prio: (a, b) => (prioN(a) || 1e9) - (prioN(b) || 1e9) || a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), name: (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), namez: (a, b) => b.name.localeCompare(a.name, 'es', { sensitivity: 'base', numeric: true }), done: (a, b) => pctOf(b) - pctOf(a), todo: (a, b) => pctOf(a) - pctOf(b), pend: (a, b) => S.tasks.filter(t => t.listId === b.id && !t.done).length - S.tasks.filter(t => t.listId === a.id && !t.done).length }[k];
   return [...ls].sort(c);
 }
 function listsSide(nav) {
