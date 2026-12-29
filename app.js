@@ -133,6 +133,7 @@ function viewTitle(v) {
 const DIRS = ['Dirección Gerencia', 'Dirección Médica', 'Dirección de Enfermería', 'Dirección de Planificación y Gestión de RR Económicos', 'Dirección de Servicios Generales', 'Dirección de Ingeniería, Infraestructuras y Tecnologías', 'Dirección de RRHH', 'Otra'];
 const DIRCOL = ['#2e7d32', '#fdd835', '#ec407a', '#64b5f6', '#1a237e', '#00acc1', '#ef6c00', '#757575'], DIRSHORT = ['Gerencia', 'Médica', 'Enfermería', 'RR Económicos', 'Serv. Generales', 'Ingeniería', 'RRHH', 'Otra'];
 const dirCol = d => d ? DIRCOL[DIRS.indexOf(d)] || '#757575' : '', dirShort = d => DIRSHORT[DIRS.indexOf(d)] || d;
+const DIRBG = { 'Dirección de Enfermería': '#fde4ee', 'Dirección de RRHH': '#ffe6cc', 'Dirección Gerencia': '#dff3e0', 'Dirección Médica': '#fff8d6' }, dirBg = d => DIRBG[d] || '#deecfa';
 const dirChip = d => d ? `<span class="dirc ${['Dirección Médica', 'Dirección de Planificación y Gestión de RR Económicos'].includes(d) ? 'lt' : ''}" style="--dc:${dirCol(d)}" title="${esc(d)}">${esc(dirShort(d))}</span>` : '';
 const PRIOS = ['Alta', 'Media', 'Baja'], PRIOCOL = ['#d32f2f', '#7b1fa2', '#78909c'];
 const prioChip = p => p ? `<span class="dirc" style="--dc:${PRIOCOL[PRIOS.indexOf(p)] || '#78909c'}" title="Prioridad ${esc(p)}">⚑ ${esc(p)}</span>` : '';
@@ -283,7 +284,7 @@ function row(t, drag) {
 }
 function renderMain() {
   const v = ui.view, list = v.startsWith('list:') ? L(v.slice(5)) : null, m = $('#main');
-  applyBg(m, list?.bg && list.bg !== 'none' ? list.bg : S.settings.appBg);
+  applyBg(m, list ? dirBg(list.dir) : S.settings.appBg);
   if (v === 'dash') return renderDash(m);
   if (v === 'cal') return renderCal(m);
   if (v === 'fases') return renderFases(m);
