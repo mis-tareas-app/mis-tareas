@@ -578,3 +578,9 @@ html[data-style=rem] .addbox{background:var(--card);border:0;border-radius:12px;
 .nav[data-dc]{box-shadow:inset 4px 0 0 var(--dc)}
 .dirc{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;line-height:17px;font-weight:600;color:#fff;background:var(--dc)}
 .dirc.lt{color:#222}
+
+.dirbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 16px 8px;font-size:12px}
+.dirbar>span{opacity:.7}
+.dch{border:2px solid var(--dc);background:transparent;color:inherit;border-radius:14px;padding:1px 10px;font-size:12px;cursor:pointer}
+.dch.on{background:var(--dc);color:#fff}
+.dch.on[title*="Médica"],.dch.on[title*="Planificación"]{color:#222}

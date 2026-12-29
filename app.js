@@ -214,7 +214,13 @@ function listsSide(nav) {
 }
 // Filtros dentro de una vista o lista (no se guardan: son de esta sesión).
 const fltOf = v => (ui.flt ||= {})[v] || {};
-const fltN = v => Object.values(fltOf(v)).filter(Boolean).length;
+const fltN = v => Object.entries(fltOf(v)).filter(([k, x]) => k !== 'dir' && x).length;
+function dirBar(v) {
+  if (v.startsWith('list:')) return '';
+  const used = [...new Set(viewTasks(v).map(t => L(t.listId)?.dir).filter(Boolean))].sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b)); if (!used.length) return '';
+  const cur = fltOf(v).dir || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="dirFlt" data-d="${esc(d)}" style="--dc:${col}" title="${esc(d)}">${esc(txt)}</button>`;
+  return `<div class="dirbar"><span>Dirección:</span>${ch('', 'Todas', '#757575')}${used.map(d => ch(d, dirShort(d), dirCol(d))).join('')}${ch('__none', 'Sin dirección', '#9e9e9e')}</div>`;
+}
 function listFlt(ts, v) {
   const f = fltOf(v), q = (f.q || '').toLowerCase(), t0 = today();
   return ts.filter(t => (!q || (t.title + ' ' + t.note + ' ' + t.steps.map(s => s.t).join(' ')).toLowerCase().includes(q))
@@ -233,7 +239,6 @@ function fltBar(v) {
     <label>Estado${o('st', [['', 'Todas'], ['pend', 'Pendientes'], ['doing', 'En curso'], ['wait', 'En espera'], ['todo', 'Sin empezar'], ['late', 'Atrasadas'], ['done', 'Completadas']])}</label>
     <label>Vencimiento${o('date', [['', 'Cualquiera'], ['late', 'Atrasadas'], ['today', 'Hoy'], ['week', 'Próximos 7 días'], ['month', 'Próximos 31 días'], ['none', 'Sin fecha']])}</label>
     ${allTags().length ? `<label>Temática${o('tag', [['', 'Todas'], ...allTags().map(g => [g, g])])}</label>` : ''}
-    ${S.lists.some(l => l.dir) ? `<label>Dirección${o('dir', [['', 'Todas'], ...DIRS.map(d => [d, d]), ['__none', 'Sin dirección']])}</label>` : ''}
     ${ppl.length ? `<label>Persona${o('who', [['', 'Todas'], ...ppl.map(e => [e, nameOf(e)])])}</label>` : ''}
     <label class="chkl"><input type="checkbox" data-lf="imp" ${f.imp ? 'checked' : ''}> ⭐ Importantes</label>
     ${fltN(v) ? '<button class="pill" data-act="fltClr">✕ Quitar filtros</button>' : ''}</div>`;
@@ -313,7 +318,7 @@ function renderMain() {
   const dl = ph ? ph.otherDone : done, doneSec = dl.length ? `<div class="secH" data-act="toggleDone" style="cursor:pointer">${dn ? '▾' : '▸'} Completadas <span class="ct">${dl.length}</span></div>${dn ? dl.map(t => row(t)).join('') : ''}` : '';
   const canAdd = !v.startsWith('q:');
   m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>${list ? esc((list.emoji || '') + ' ' + list.name) : esc(viewTitle(v))}${sub}</h1>${tools}</div>
-    ${fltBar(v)}
+    ${fltBar(v)}${dirBar(v)}
     ${canAdd ? `<div class="addbox"><span class="plus">＋</span><input type="text" id="addIn" placeholder="Añadir una tarea" autocomplete="off"><input type="date" id="addDue" value="${ui.newDue}" title="Fecha de vencimiento"><button class="sb" data-act="templates" title="Usar plantilla">📄</button><button class="sb" data-act="mailImport" title="Importar correo (.eml / .msg) o archivos">✉️</button><button class="sb ${ui.newStar ? 'on' : ''}" data-act="newStar" title="Importante">${ui.newStar ? '★' : '☆'}</button></div>` : ''}
     <div class="scroll" id="scroll">${sugg}${body}${doneSec}</div>`;
 }
@@ -417,7 +422,8 @@ document.addEventListener('click', async e => {
     case 'addDay': e.stopPropagation(); t.myDay = today(); save(); render(); break;
     case 'menu': ui.menu = ui.menu === b.dataset.m ? null : b.dataset.m; renderMain(); e.stopPropagation(); break;
     case 'fltToggle': ui.fltOpen = !ui.fltOpen; renderMain(); break;
-    case 'fltClr': delete (ui.flt ||= {})[ui.view]; renderMain(); break;
+    case 'fltClr': { const f = (ui.flt ||= {})[ui.view]; if (f) Object.keys(f).forEach(k => { if (k !== 'dir') delete f[k]; }); renderMain(); break; }
+    case 'dirFlt': { const f = ((ui.flt ||= {})[ui.view] ||= {}); if (b.dataset.d && f.dir !== b.dataset.d) f.dir = b.dataset.d; else delete f.dir; renderMain(); break; }
     case 'sort': S.settings.sort[ui.view] = b.dataset.k; ui.menu = null; save(); renderMain(); break;
     case 'newList': openListDlg(); break;
     case 'grpNew': { const n = (prompt('Nombre del grupo') || '').trim(); if (n) { groups().push({ id: uid(), name: n, open: true }); save(); renderSide(); } break; }
