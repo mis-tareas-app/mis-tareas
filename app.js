@@ -554,6 +554,7 @@ document.addEventListener('drop', e => {
 $('#scrim').onclick = () => document.body.classList.remove('side');
 
 /* ===== diálogo de lista ===== */
+const DIRS = ['Dirección Gerencia', 'Dirección Médica', 'Dirección de Enfermería', 'Dirección de Planificación y Gestión de RR Económicos', 'Dirección de Servicios Generales', 'Dirección de Ingeniería, Infraestructuras y Tecnologías', 'Dirección de RRHH', 'Otra'];
 let editingList = null, lf = { color: COLORS[0], bg: 'none' };
 function swatches(el, items, cur, cls) { el.innerHTML = items.map(([val, label, col]) => `<button type="button" class="sw ${cls} ${cur === val ? 'on' : ''}" data-val="${val}" title="${label}" style="background:${col}"></button>`).join(''); }
 function openListDlg(l) {
@@ -563,13 +564,15 @@ function openListDlg(l) {
   $('#lfColors').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.color = b.dataset.val; draw(); } };
   $('#lfBgs').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.bg = b.dataset.val; draw(); } };
   $('#lfBgC').value = /^#/.test(lf.bg) ? lf.bg : '#dcebfa'; $('#lfBgC').oninput = e => { lf.bg = e.target.value; draw(); };
+  { const cur = l?.dir || ''; $('#lfDir').innerHTML = '<option value="">Sin dirección</option>' + [...DIRS, ...(cur && !DIRS.includes(cur) ? [cur] : [])].map(d => `<option ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join(''); }
   $('#lfGroup').innerHTML = '<option value="">Sin grupo</option>' + groups().map(g => `<option value="${g.id}" ${l && lgOf(l.id) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
   $('#listDlg').showModal(); $('#lfName').focus();
 }
 $('#listForm').addEventListener('submit', () => {
   const name = $('#lfName').value.trim(); if (!name) return;
   const data = { name, emoji: $('#lfEmoji').value.trim(), color: lf.color, bg: lf.bg };
-  if (editingList) Object.assign(editingList, data); else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
+  const dir = $('#lfDir').value; if (dir) data.dir = dir;
+  if (editingList) { Object.assign(editingList, data); if (!dir) delete editingList.dir; } else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
   { const lid = editingList ? editingList.id : ui.view.slice(5), g = $('#lfGroup').value; S.settings.listGroup ||= {}; if (g) S.settings.listGroup[lid] = g; else delete S.settings.listGroup[lid]; }
   save(); render();
 });
