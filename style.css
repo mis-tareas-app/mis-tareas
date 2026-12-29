@@ -633,3 +633,4 @@ a.cchip.gev.lt{color:#1f1f1f}a.cchip.gev small{color:inherit;opacity:.85}
 .invmulti #invFilt{width:100%;box-sizing:border-box;margin:8px 0 4px}
 .invl{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px}.ic1{display:flex;gap:8px;align-items:center;padding:3px 2px;cursor:pointer;font-size:14px}.ic1 small{color:var(--mut)}
 .invb{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.waitc.cmtc{background:color-mix(in srgb,#f9a825 18%,transparent);color:inherit;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
