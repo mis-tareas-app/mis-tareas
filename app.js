@@ -130,7 +130,11 @@ function viewTitle(v) {
   if (v.startsWith('tag:')) return '🏷️ ' + v.slice(4);
   return 'Búsqueda: ' + v.slice(2);
 }
-const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación']];
+const DIRS = ['Dirección Gerencia', 'Dirección Médica', 'Dirección de Enfermería', 'Dirección de Planificación y Gestión de RR Económicos', 'Dirección de Servicios Generales', 'Dirección de Ingeniería, Infraestructuras y Tecnologías', 'Dirección de RRHH', 'Otra'];
+const DIRCOL = ['#6a1b9a', '#d32f2f', '#00897b', '#f9a825', '#ef6c00', '#1976d2', '#c2185b', '#757575'], DIRSHORT = ['Gerencia', 'Médica', 'Enfermería', 'RR Económicos', 'Serv. Generales', 'Ingeniería', 'RRHH', 'Otra'];
+const dirCol = d => d ? DIRCOL[DIRS.indexOf(d)] || '#757575' : '', dirShort = d => DIRSHORT[DIRS.indexOf(d)] || d;
+const dirChip = d => d ? `<span class="dirc" style="--dc:${dirCol(d)}" title="${esc(d)}">${esc(dirShort(d))}</span>` : '';
+const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección']];
 function sorted(arr, key) {
   const a = [...arr], cmp = {
     manual: (x, y) => (x.order ?? 0) - (y.order ?? 0),
@@ -138,6 +142,7 @@ function sorted(arr, key) {
     due: (x, y) => (x.due || '9999') .localeCompare(y.due || '9999') || (x.time || '').localeCompare(y.time || ''),
     alpha: (x, y) => x.title.localeCompare(y.title, 'es'),
     created: (x, y) => y.created - x.created,
+    dir: (x, y) => { const a = L(x.listId)?.dir || '', b = L(y.listId)?.dir || '', ia = a ? DIRS.indexOf(a) : 99, ib = b ? DIRS.indexOf(b) : 99; return (ia < 0 ? 98 : ia) - (ib < 0 ? 98 : ib) || (x.order ?? 0) - (y.order ?? 0); },
   }[key] || ((x, y) => (x.order ?? 0) - (y.order ?? 0));
   return a.sort(cmp);
 }
@@ -181,7 +186,7 @@ function applyTheme() {
 }
 function count(v) { return viewTasks(v).filter(t => !t.done).length; }
 function renderSide() {
-  const nav = (v, ic, nm) => `<button class="nav ${ui.view === v ? 'on' : ''}" data-act="view" data-v="${esc(v)}" ${v.startsWith('list:') ? `data-drop="${esc(v.slice(5))}" draggable="true"` : ''}><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span><span class="ct">${count(v) || ''}</span></button>`;
+  const nav = (v, ic, nm) => `<button class="nav ${ui.view === v ? 'on' : ''}" ${v.startsWith('list:') && L(v.slice(5))?.dir ? `data-dc style="--dc:${dirCol(L(v.slice(5)).dir)}" title="${esc(L(v.slice(5)).dir)}"` : ''} data-act="view" data-v="${esc(v)}" ${v.startsWith('list:') ? `data-drop="${esc(v.slice(5))}" draggable="true"` : ''}><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span><span class="ct">${count(v) || ''}</span></button>`;
   const cb = cloud.on && cloud.me ? `<div class="cloudBadge">☁️ ${esc(cloud.me)}<br><span>${esc(cloud.status || '')}</span> <button data-act="notifs" title="Avisos">🔔${cloud.unread ? ` <b>${cloud.unread}</b>` : ''}</button> <button data-act="logout">Salir</button></div>` : '';
   const dark = S.settings.theme === 'dark' || (S.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#side').innerHTML = `<div class="sideTop"><button class="nav sideHide" data-act="sideHide" title="Para volver a verlo, pulsa ☰ arriba a la izquierda"><span class="ic">«</span><span class="nm">Ocultar menú</span></button><button class="themeBtn" data-act="theme" title="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}" aria-label="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}">${dark ? IC.myday : IC.moon}</button></div>` + cb + `<div class="nav ${ui.view === 'dash' ? 'on' : ''}" role="button" data-act="view" data-v="dash"><span class="ic">${IC.dash}</span><span class="nm">Panel e informes</span></div><div class="nav ${ui.view === 'cal' ? 'on' : ''}" role="button" data-act="view" data-v="cal"><span class="ic">${IC.cal}</span><span class="nm">Calendario</span></div><div class="nav ${ui.view === 'fases' ? 'on' : ''}" role="button" data-act="view" data-v="fases"><span class="ic">${IC.fases}</span><span class="nm">Fases de supletorias</span></div><div class="sep"></div><div class="search"><input id="q" placeholder="Buscar" value="${esc(ui.q)}"><span class="sIc">${IC.search}</span></div>` +
@@ -216,6 +221,7 @@ function listFlt(ts, v) {
     && (!f.st || (f.st === 'pend' ? !t.done : statusOf(t) === f.st))
     && (!f.tag || t.tags.includes(f.tag))
     && (!f.who || t.assignees.some(a => a.email === f.who))
+    && (!f.dir || (f.dir === '__none' ? !L(t.listId)?.dir : L(t.listId)?.dir === f.dir))
     && (!f.imp || t.important)
     && (!f.date || (f.date === 'none' ? !t.due : t.due && (f.date === 'late' ? t.due < t0 && !t.done : f.date === 'today' ? t.due === t0 : f.date === 'week' ? t.due >= t0 && t.due <= addDays(t0, 7) : t.due >= t0 && t.due <= addDays(t0, 31)))));
 }
@@ -227,6 +233,7 @@ function fltBar(v) {
     <label>Estado${o('st', [['', 'Todas'], ['pend', 'Pendientes'], ['doing', 'En curso'], ['wait', 'En espera'], ['todo', 'Sin empezar'], ['late', 'Atrasadas'], ['done', 'Completadas']])}</label>
     <label>Vencimiento${o('date', [['', 'Cualquiera'], ['late', 'Atrasadas'], ['today', 'Hoy'], ['week', 'Próximos 7 días'], ['month', 'Próximos 31 días'], ['none', 'Sin fecha']])}</label>
     ${allTags().length ? `<label>Temática${o('tag', [['', 'Todas'], ...allTags().map(g => [g, g])])}</label>` : ''}
+    ${S.lists.some(l => l.dir) ? `<label>Dirección${o('dir', [['', 'Todas'], ...DIRS.map(d => [d, d]), ['__none', 'Sin dirección']])}</label>` : ''}
     ${ppl.length ? `<label>Persona${o('who', [['', 'Todas'], ...ppl.map(e => [e, nameOf(e)])])}</label>` : ''}
     <label class="chkl"><input type="checkbox" data-lf="imp" ${f.imp ? 'checked' : ''}> ⭐ Importantes</label>
     ${fltN(v) ? '<button class="pill" data-act="fltClr">✕ Quitar filtros</button>' : ''}</div>`;
@@ -239,7 +246,7 @@ document.addEventListener('input', e => {
 });
 function metaOf(t, showList) {
   const m = [], over = t.due && !t.done && (t.due < today());
-  if (showList) m.push(`${esc(L(t.listId)?.emoji || '')} ${esc(L(t.listId)?.name || '')}`);
+  if (showList) { m.push(`${esc(L(t.listId)?.emoji || '')} ${esc(L(t.listId)?.name || '')}`); if (L(t.listId)?.dir) m.push(dirChip(L(t.listId).dir)); }
   if (t.myDay === today() && ui.view !== 'myday') m.push('☀️ Mi día');
   if (t.steps.length) m.push(`${t.steps.filter(s => s.done).length} de ${t.steps.length}`);
   t.tags.forEach(g => m.push(`<span class="tg" style="--tc:${tagColor(g)}">${esc(g)}</span>`));
@@ -275,7 +282,7 @@ function renderMain() {
   if (ui.noSec === undefined) ui.noSec = localStorage.getItem('todo.nosec') === '1';
   const secOk = !!(list && !ph && S.tasks.some(t => t.listId === list.id && !t.done && t.sec));
   let sub = v === 'myday' ? `<span class="sub">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span>` : '';
-  if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
+  if (list || v.startsWith('tag:')) { const rd = raw.filter(t => t.done).length, pc = Math.round(rd / Math.max(1, raw.length) * 100); sub = `<span class="sub">${list?.dir ? dirChip(list.dir) + ' ' : ''}${rd} de ${raw.length} completadas · ${pc}%${list && cloud.on && list.members?.length > 1 ? ' · 👥 ' + list.members.length : ''}</span>${bar(pc, 'big')}`; }
   const menus = {
     sort: SORTS.map(s => `<button class="${sortKey === s[0] ? 'on' : ''}" data-act="sort" data-k="${s[0]}">${sortKey === s[0] ? '✓ ' : ''}${s[1]}</button>`).join(''),
     list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button>${list && typeof faseInfo === 'function' && faseInfo(list) ? '<button data-act="newSuple">📋 Nueva supletoria con este modelo</button>' : ''}<button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
@@ -555,7 +562,6 @@ document.addEventListener('drop', e => {
 $('#scrim').onclick = () => document.body.classList.remove('side');
 
 /* ===== diálogo de lista ===== */
-const DIRS = ['Dirección Gerencia', 'Dirección Médica', 'Dirección de Enfermería', 'Dirección de Planificación y Gestión de RR Económicos', 'Dirección de Servicios Generales', 'Dirección de Ingeniería, Infraestructuras y Tecnologías', 'Dirección de RRHH', 'Otra'];
 let editingList = null, lf = { color: COLORS[0], bg: 'none' };
 function swatches(el, items, cur, cls) { el.innerHTML = items.map(([val, label, col]) => `<button type="button" class="sw ${cls} ${cur === val ? 'on' : ''}" data-val="${val}" title="${label}" style="background:${col}"></button>`).join(''); }
 function openListDlg(l) {

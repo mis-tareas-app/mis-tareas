@@ -573,3 +573,7 @@ html[data-style=rem] .tmeta{font-size:13px;color:#8e8e93}
 html[data-style=rem] .tprog{display:none}
 html[data-style=rem] .star{opacity:.35}html[data-style=rem] .star.on{opacity:1;color:#ff9500}
 html[data-style=rem] .addbox{background:var(--card);border:0;border-radius:12px;box-shadow:none;margin-top:10px}
+
+/* ===== color por dirección ===== */
+.nav[data-dc]{box-shadow:inset 4px 0 0 var(--dc)}
+.dirc{display:inline-block;padding:0 7px;border-radius:9px;font-size:11px;line-height:17px;font-weight:600;color:#fff;background:var(--dc)}
