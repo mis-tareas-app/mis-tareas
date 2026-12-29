@@ -135,8 +135,9 @@ const DIRCOL = ['#2e7d32', '#fdd835', '#ec407a', '#64b5f6', '#1a237e', '#00acc1'
 const dirCol = d => d ? DIRCOL[DIRS.indexOf(d)] || '#757575' : '', dirShort = d => DIRSHORT[DIRS.indexOf(d)] || d;
 const DIRBG = { 'Dirección de Enfermería': '#fde4ee', 'Dirección de RRHH': '#ffe6cc', 'Dirección Gerencia': '#dff3e0', 'Dirección Médica': '#fff8d6' }, dirBg = d => DIRBG[d] || '#deecfa';
 const dirChip = d => d ? `<span class="dirc ${['Dirección Médica', 'Dirección de Planificación y Gestión de RR Económicos'].includes(d) ? 'lt' : ''}" style="--dc:${dirCol(d)}" title="${esc(d)}">${esc(dirShort(d))}</span>` : '';
-const PRIOS = ['Alta', 'Media', 'Baja'], PRIOCOL = ['#d32f2f', '#7b1fa2', '#78909c'];
-const prioChip = p => p ? `<span class="dirc" style="--dc:${PRIOCOL[PRIOS.indexOf(p)] || '#78909c'}" title="Prioridad ${esc(p)}">⚑ ${esc(p)}</span>` : '';
+const prioN = x => { const n = parseInt(x?.prio); return n > 0 ? n : 0; };
+const prioVals = ls => [...new Set(ls.map(prioN).filter(Boolean))].sort((a, b) => a - b);
+const prioChip = p => p ? `<span class="dirc" style="--dc:#7b1fa2" title="Prioridad ${esc(p)}">⚑ ${esc(p)}</span>` : '';
 const SORTS = [['manual', 'Manual (arrastrar)'], ['important', 'Importancia'], ['due', 'Fecha de vencimiento'], ['alpha', 'Alfabéticamente'], ['created', 'Fecha de creación'], ['dir', 'Dirección'], ['prio', 'Prioridad']];
 function sorted(arr, key) {
   const a = [...arr], cmp = {
@@ -145,7 +146,7 @@ function sorted(arr, key) {
     due: (x, y) => (x.due || '9999') .localeCompare(y.due || '9999') || (x.time || '').localeCompare(y.time || ''),
     alpha: (x, y) => x.title.localeCompare(y.title, 'es'),
     created: (x, y) => y.created - x.created,
-    prio: (x, y) => { const f = t => { const i = PRIOS.indexOf(L(t.listId)?.prio || ''); return i < 0 ? 99 : i; }; return f(x) - f(y) || (x.order ?? 0) - (y.order ?? 0); },
+    prio: (x, y) => { const f = t => prioN(L(t.listId)) || 1e9; return f(x) - f(y) || (x.order ?? 0) - (y.order ?? 0); },
     dir: (x, y) => { const a = L(x.listId)?.dir || '', b = L(y.listId)?.dir || '', ia = a ? DIRS.indexOf(a) : 99, ib = b ? DIRS.indexOf(b) : 99; return (ia < 0 ? 98 : ia) - (ib < 0 ? 98 : ib) || (x.order ?? 0) - (y.order ?? 0); },
   }[key] || ((x, y) => (x.order ?? 0) - (y.order ?? 0));
   return a.sort(cmp);
@@ -202,17 +203,17 @@ function renderSide() {
 }
 // Grupos de listas (como en To Do): son personales, se guardan en los ajustes de cada persona.
 const groups = () => (S.settings.groups ||= []), lgOf = id => (S.settings.listGroup ||= {})[id];
-const GSORT = [['', 'Orden manual'], ['name', 'Alfabético (A-Z)'], ['namez', 'Alfabético (Z-A)'], ['done', 'Más completadas primero'], ['todo', 'Menos completadas primero']];
+const GSORT = [['', 'Orden manual'], ['name', 'Alfabético (A-Z)'], ['namez', 'Alfabético (Z-A)'], ['done', 'Más completadas primero'], ['todo', 'Menos completadas primero'], ['prio', 'Prioridad (1 primero)']];
 const pctOf = l => { const a = S.tasks.filter(t => t.listId === l.id); return a.length ? a.filter(t => t.done).length / a.length : 0; };
 function gSorted(ls, k) {
   if (!k) return ls;
-  const c = { name: (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), namez: (a, b) => b.name.localeCompare(a.name, 'es', { sensitivity: 'base', numeric: true }), done: (a, b) => pctOf(b) - pctOf(a), todo: (a, b) => pctOf(a) - pctOf(b), pend: (a, b) => S.tasks.filter(t => t.listId === b.id && !t.done).length - S.tasks.filter(t => t.listId === a.id && !t.done).length }[k];
+  const c = { prio: (a, b) => (prioN(a) || 1e9) - (prioN(b) || 1e9) || a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), name: (a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base', numeric: true }), namez: (a, b) => b.name.localeCompare(a.name, 'es', { sensitivity: 'base', numeric: true }), done: (a, b) => pctOf(b) - pctOf(a), todo: (a, b) => pctOf(a) - pctOf(b), pend: (a, b) => S.tasks.filter(t => t.listId === b.id && !t.done).length - S.tasks.filter(t => t.listId === a.id && !t.done).length }[k];
   return [...ls].sort(c);
 }
 function listsSide(nav) {
   const lone = S.lists.filter(l => !groups().some(g => g.id === lgOf(l.id)));
   return lone.map(l => nav('list:' + l.id, l.emoji || '☰', l.name)).join('') + groups().map(g => {
-    const ls = gSorted(S.lists.filter(l => lgOf(l.id) === g.id && (!g.dir || (g.dir === '__none' ? !l.dir : l.dir === g.dir)) && (!g.prio || (g.prio === '__none' ? !l.prio : l.prio === g.prio))), g.sort), n = ls.reduce((a, l) => a + count('list:' + l.id), 0);
+    const ls = gSorted(S.lists.filter(l => lgOf(l.id) === g.id && (!g.dir || (g.dir === '__none' ? !l.dir : l.dir === g.dir)) && (!g.prio || (g.prio === '__none' ? !prioN(l) : String(prioN(l)) === g.prio))), g.sort), n = ls.reduce((a, l) => a + count('list:' + l.id), 0);
     return `<div class="grp ${g.open ? 'open' : ''}" data-g="${g.id}"><div class="nav gh" role="button" data-act="grpToggle"><span class="ic">${g.open ? '▾' : '▸'}</span><span class="nm">${esc(g.name)} (${ls.length})</span><span class="ct">${n || ''}</span><button class="x" data-act="grpSort" title="Ordenar las listas de este grupo: ${(GSORT.find(x => x[0] === (g.sort || '')) || GSORT[0])[1]}">${g.sort ? '⇅' : '↕'}</button><button class="x ${g.dir || g.prio ? 'fon' : ''}" data-act="grpFlt" title="Filtrar las listas de este grupo${g.dir ? ' · dirección: ' + (g.dir === '__none' ? 'sin dirección' : g.dir) : ''}${g.prio ? ' · prioridad: ' + (g.prio === '__none' ? 'sin prioridad' : g.prio) : ''}">⚲</button><button class="x" data-act="grpRen" title="Cambiar nombre">✎</button><button class="x" data-act="grpDel" title="Quitar grupo (las listas se quedan)">✕</button></div>${g.open ? `<div class="gl">${ls.map(l => nav('list:' + l.id, l.emoji || '☰', l.name)).join('') || '<div class="hint gEmpty">Vacío: edita una lista y elige este grupo</div>'}</div>` : ''}</div>`;
   }).join('');
 }
@@ -221,7 +222,7 @@ const fltOf = v => (ui.flt ||= {})[v] || {};
 const fltN = v => Object.entries(fltOf(v)).filter(([k, x]) => k !== 'dir' && k !== 'prio' && x).length;
 function prioBar(v) {
   const cur = fltOf(v).prio || '', ch = (d, txt, col) => `<button class="dch ${cur === d ? 'on' : ''}" data-act="prioFlt" data-d="${esc(d)}" style="--dc:${col}">${esc(txt)}</button>`;
-  return `<div class="dirbar"><span>Prioridad:</span>${ch('', 'Todas', '#757575')}${PRIOS.map((p, i) => ch(p, '⚑ ' + p, PRIOCOL[i])).join('')}${ch('__none', 'Sin prioridad', '#9e9e9e')}</div>`;
+  return `<div class="dirbar"><span>Prioridad:</span>${ch('', 'Todas', '#757575')}${prioVals(v.startsWith('list:') ? S.lists : viewTasks(v).map(t => L(t.listId) || {})).map(n => ch(String(n), '⚑ ' + n, '#7b1fa2')).join('')}${ch('__none', 'Sin prioridad', '#9e9e9e')}</div>`;
 }
 function dirBar(v) {
   const used = [...new Set((v.startsWith('list:') ? S.lists : viewTasks(v).map(t => L(t.listId) || {})).map(x => x.dir).filter(Boolean))].sort((a, b) => DIRS.indexOf(a) - DIRS.indexOf(b)); if (!used.length) return '';
@@ -235,7 +236,7 @@ function listFlt(ts, v) {
     && (!f.tag || t.tags.includes(f.tag))
     && (!f.who || t.assignees.some(a => a.email === f.who))
     && (!f.dir || (f.dir === '__none' ? !L(t.listId)?.dir : L(t.listId)?.dir === f.dir))
-    && (!f.prio || (f.prio === '__none' ? !L(t.listId)?.prio : L(t.listId)?.prio === f.prio))
+    && (!f.prio || (f.prio === '__none' ? !prioN(L(t.listId)) : String(prioN(L(t.listId))) === f.prio))
     && (!f.imp || t.important)
     && (!f.date || (f.date === 'none' ? !t.due : t.due && (f.date === 'late' ? t.due < t0 && !t.done : f.date === 'today' ? t.due === t0 : f.date === 'week' ? t.due >= t0 && t.due <= addDays(t0, 7) : t.due >= t0 && t.due <= addDays(t0, 31)))));
 }
@@ -439,7 +440,7 @@ document.addEventListener('click', async e => {
     case 'grpNew': { const n = (prompt('Nombre del grupo') || '').trim(); if (n) { groups().push({ id: uid(), name: n, open: true }); save(); renderSide(); } break; }
     case 'grpToggle': { const g = groups().find(x => x.id === b.closest('.grp').dataset.g); g.open = !g.open; save(); renderSide(); break; }
     case 'grpSort': { e.stopPropagation(); document.getElementById('gsMenu')?.remove(); const gid = b.closest('.grp').dataset.g, g = groups().find(x => x.id === gid), r = b.getBoundingClientRect(), m = document.createElement('div'); m.id = 'gsMenu'; m.className = 'menu'; m.style.cssText = `position:fixed;right:auto;left:${Math.round(r.left)}px;top:${Math.round(r.bottom + 4)}px;z-index:99;max-height:70vh;overflow:auto`; m.innerHTML = '<div class="hint" style="padding:4px 10px">Ordenar listas del grupo</div>' + GSORT.map(x => `<button data-act="grpSortSet" data-g="${gid}" data-k="${x[0]}">${(g.sort || '') === x[0] ? '✓ ' : ''}${x[1]}</button>`).join(''); document.body.appendChild(m); break; }
-    case 'grpFlt': { e.stopPropagation(); document.getElementById('gsMenu')?.remove(); const gid = b.closest('.grp').dataset.g, g = groups().find(x => x.id === gid), r = b.getBoundingClientRect(), m = document.createElement('div'); m.id = 'gsMenu'; m.className = 'menu'; m.style.cssText = `position:fixed;right:auto;left:${Math.round(r.left)}px;top:${Math.round(r.bottom + 4)}px;z-index:99;max-height:70vh;overflow:auto`; m.innerHTML = '' + '<div class="hint" style="padding:4px 10px">Filtrar por dirección</div>' + [['', 'Todas'], ...DIRS.map(d => [d, d]), ['__none', 'Sin dirección']].map(x => `<button data-act="grpDirSet" data-g="${gid}" data-d="${esc(x[0])}">${(g.dir || '') === x[0] ? '✓ ' : ''}${esc(x[1])}</button>`).join('') + '<div class="hint" style="padding:4px 10px">Filtrar por prioridad</div>' + [['', 'Todas'], ...PRIOS.map(d => [d, d]), ['__none', 'Sin prioridad']].map(x => `<button data-act="grpPrioSet" data-g="${gid}" data-d="${esc(x[0])}">${(g.prio || '') === x[0] ? '✓ ' : ''}${esc(x[1])}</button>`).join(''); document.body.appendChild(m); break; }
+    case 'grpFlt': { e.stopPropagation(); document.getElementById('gsMenu')?.remove(); const gid = b.closest('.grp').dataset.g, g = groups().find(x => x.id === gid), r = b.getBoundingClientRect(), m = document.createElement('div'); m.id = 'gsMenu'; m.className = 'menu'; m.style.cssText = `position:fixed;right:auto;left:${Math.round(r.left)}px;top:${Math.round(r.bottom + 4)}px;z-index:99;max-height:70vh;overflow:auto`; m.innerHTML = '' + '<div class="hint" style="padding:4px 10px">Filtrar por dirección</div>' + [['', 'Todas'], ...DIRS.map(d => [d, d]), ['__none', 'Sin dirección']].map(x => `<button data-act="grpDirSet" data-g="${gid}" data-d="${esc(x[0])}">${(g.dir || '') === x[0] ? '✓ ' : ''}${esc(x[1])}</button>`).join('') + '<div class="hint" style="padding:4px 10px">Filtrar por prioridad</div>' + [['', 'Todas'], ...prioVals(S.lists.filter(l => lgOf(l.id) === gid)).map(n => [String(n), '⚑ ' + n]), ['__none', 'Sin prioridad']].map(x => `<button data-act="grpPrioSet" data-g="${gid}" data-d="${esc(x[0])}">${(g.prio || '') === x[0] ? '✓ ' : ''}${esc(x[1])}</button>`).join(''); document.body.appendChild(m); break; }
     case 'grpDirSet': { e.stopPropagation(); const g = groups().find(x => x.id === b.dataset.g); if (b.dataset.d) g.dir = b.dataset.d; else delete g.dir; document.getElementById('gsMenu')?.remove(); save(); renderSide(); break; }
     case 'grpPrioSet': { e.stopPropagation(); const g = groups().find(x => x.id === b.dataset.g); if (b.dataset.d) g.prio = b.dataset.d; else delete g.prio; document.getElementById('gsMenu')?.remove(); save(); renderSide(); break; }
     case 'grpSortSet': { e.stopPropagation(); const g = groups().find(x => x.id === b.dataset.g); g.sort = b.dataset.k; document.getElementById('gsMenu')?.remove(); save(); renderSide(); break; }
@@ -589,7 +590,7 @@ function openListDlg(l) {
   $('#lfColors').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.color = b.dataset.val; draw(); } };
   $('#lfBgs').onclick = e => { const b = e.target.closest('.sw'); if (b) { lf.bg = b.dataset.val; draw(); } };
   $('#lfBgC').value = /^#/.test(lf.bg) ? lf.bg : '#dcebfa'; $('#lfBgC').oninput = e => { lf.bg = e.target.value; draw(); };
-  $('#lfPrio').innerHTML = '<option value="">Sin prioridad</option>' + PRIOS.map(p => `<option ${l?.prio === p ? 'selected' : ''}>${p}</option>`).join('');
+  $('#lfPrio').value = prioN(l) || '';
   { const cur = l?.dir || ''; $('#lfDir').innerHTML = '<option value="">Sin dirección</option>' + [...DIRS, ...(cur && !DIRS.includes(cur) ? [cur] : [])].map(d => `<option ${d === cur ? 'selected' : ''}>${esc(d)}</option>`).join(''); }
   $('#lfGroup').innerHTML = '<option value="">Sin grupo</option>' + groups().map(g => `<option value="${g.id}" ${l && lgOf(l.id) === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('');
   $('#listDlg').showModal(); $('#lfName').focus();
@@ -598,7 +599,7 @@ $('#listForm').addEventListener('submit', () => {
   const name = $('#lfName').value.trim(); if (!name) return;
   const data = { name, emoji: $('#lfEmoji').value.trim(), color: lf.color, bg: lf.bg };
   const dir = $('#lfDir').value; if (dir) data.dir = dir;
-  const prio = $('#lfPrio').value; if (prio) data.prio = prio;
+  const prio = parseInt($('#lfPrio').value) > 0 ? parseInt($('#lfPrio').value) : 0; if (prio) data.prio = prio;
   if (editingList) { Object.assign(editingList, data); if (!dir) delete editingList.dir; if (!prio) delete editingList.prio; } else { const l = { id: uid(), ...data }; S.lists.push(l); ui.view = 'list:' + l.id; }
   { const lid = editingList ? editingList.id : ui.view.slice(5), g = $('#lfGroup').value; S.settings.listGroup ||= {}; if (g) S.settings.listGroup[lid] = g; else delete S.settings.listGroup[lid]; }
   save(); render();
