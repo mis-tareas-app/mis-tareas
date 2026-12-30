@@ -737,3 +737,6 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 #detail:has(.xf) .drow:has(input[data-f="start"]),#detail:has(.xf) .drow:has(input[data-f="due"]),#detail:has(.xf) .dsec.note{display:none}
 .xgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.xl{min-width:0}.xl input,.xl textarea{width:100%;box-sizing:border-box;min-width:0}
 .xtb{min-width:820px}.xtb td,.xtb th{white-space:nowrap}.xtb td.xo{white-space:normal;min-width:240px}.xtb td:nth-child(5){white-space:normal;min-width:150px}
+.xtb tr.task{display:table-row!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;border-radius:0!important;min-height:0!important;gap:0!important}
+.xtb tr.task>td{display:table-cell}
+#main{min-width:0}.xwrap{overflow-x:auto;max-width:100%}
