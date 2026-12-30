@@ -20,11 +20,18 @@ function renderHoy(m) {
     ${card('🚨 Suples de urgencia alta', '', urg.map(x => `<div class="xpl over" data-act="exOpen" data-l="${x.l.id}"><b>${x.f ? 'Fase ' + (x.f.fase + 1) : '·'}</b><span>${esc(x.l.emoji || '')}</span><em>${esc(x.l.name)}${x.f?.next ? ' — ' + esc(x.f.next.title) : ''}</em></div>`).join(''), 'span3')}
   </div></div>`;
 }
-/* Aviso visible si no hay conexión o falla la sincronización */
+/* Aviso visible: sin conexión real, o la sincronización falla de forma sostenida (se muestra el motivo) */
 (() => {
-  const bar = document.createElement('div'); bar.id = 'syncwarn'; bar.className = 'noprint'; bar.hidden = true;
-  bar.textContent = '⚠ Sin conexión: tus cambios se guardan en este dispositivo y se enviarán al volver la conexión.'; document.body.appendChild(bar);
-  setInterval(() => { bar.hidden = !(navigator.onLine === false || /^Sin conexi/.test(cloud?.status || '')); }, 2500);
+  const bar = document.createElement('div'); bar.id = 'syncwarn'; bar.className = 'noprint'; bar.hidden = true; document.body.appendChild(bar);
+  let bad = 0;
+  setInterval(() => {
+    const off = navigator.onLine === false, fail = /^(Sin conexi|Error al sincronizar)/.test(cloud?.status || '');
+    bad = off || fail ? bad + 1 : 0;
+    if (!off && bad < 6) { bar.hidden = true; return; }   // un fallo suelto no avisa: hace falta que dure unos 15 s
+    bar.textContent = off ? '⚠ Sin conexión: tus cambios se guardan en este dispositivo y se enviarán al volver la conexión.'
+      : '⚠ No se pudo sincronizar con la nube (' + String(cloud.lastErr || 'error').slice(0, 90) + '). Se reintenta solo; tus cambios están a salvo en este dispositivo.';
+    bar.hidden = false;
+  }, 2500);
 })();
 /* Ctrl+K / ⌘K: ir al buscador */
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.body.classList.remove('noside'); $('#q')?.focus(); $('#q')?.select(); } });

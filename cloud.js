@@ -80,7 +80,7 @@
       const st = canon(stateObj());
       if (snap.state && st !== snap.state) { const { error } = await sb.from('user_state').upsert({ user_id: cloud.meId, data: stateObj(), updated_at: new Date().toISOString() }); if (error) throw error; snap.state = st; }
       persistLocal(); setStatus('Sincronizado');
-    } catch (e) { console.warn('push', e); setStatus('Sin conexión · se reintentará'); retry = setTimeout(push, 15000); }
+    } catch (e) { console.warn('push', e); cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus((navigator.onLine === false ? 'Sin conexión' : 'Error al sincronizar') + ' · se reintentará'); retry = setTimeout(push, 15000); }
     finally { pushing = false; if (again) { again = false; schedulePush(); } }
   }
   const schedulePush = () => { if (!started) return; clearTimeout(timer); timer = setTimeout(push, 700); };
@@ -253,7 +253,7 @@
     const nT = S.tasks.length, difT = S.tasks.filter(t => snap.tasks[t.id]?.j !== taskJson(t)).length, stale = !Object.keys(snap.tasks).length && !Object.keys(snap.lists).length || (nT > 50 && difT > 100 && difT > nT * .2);
     if (stale && nT) console.warn('Datos locales antiguos: no se suben, se bajan los de la nube', { nT, difT });
     try { if (!stale) await push(); await pull(); if (!S.lists.length) await firstRun(); setStatus('Sincronizado'); }
-    catch (e) { console.warn('start', e); setStatus('Sin conexión'); }
+    catch (e) { console.warn('start', e); cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus(navigator.onLine === false ? 'Sin conexión' : 'Error al sincronizar'); setTimeout(async () => { try { await push(); await pull(); setStatus('Sincronizado'); render(); } catch (e2) { cloud.lastErr = (e2 && (e2.message || e2.code)) || String(e2); } }, 10000); }
     subscribe(); loadNotifs(); render();
   }
   window.addEventListener('DOMContentLoaded', async () => {
