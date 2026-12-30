@@ -1,12 +1,13 @@
 'use strict';
 /* ===== Listas de expedientes (grupo con exp:true): ID, apellidos, nombre, actuación, entrada, salida, observaciones ===== */
 const isExp = l => !!l && !!groups().find(g => g.id === lgOf(l.id))?.exp;
-const expOf = t => (t.exp ||= { id: '', ape: '', nom: '', act: '' });
+const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '' });
+const expOf = t => t.exp || EXP0;
 function expTitle(t) {
   const x = expOf(t), nm = [x.ape.trim().toUpperCase(), x.nom.trim()].filter(Boolean).join(', ');
   return [x.id.trim(), nm, x.act.trim()].filter(Boolean).join(' · ') || 'Nuevo expediente';
 }
-function expSet(t, k, v) { expOf(t)[k] = v; t.title = expTitle(t); }
+function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTitle(t); }
 function expForm(t) {
   if (!isExp(L(t.listId))) return '';
   const x = expOf(t), acts = [...new Set(S.tasks.filter(y => y.exp && y.exp.act && isExp(L(y.listId))).map(y => y.exp.act))].sort();
