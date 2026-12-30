@@ -1,6 +1,7 @@
 'use strict';
 /* ===== Dashboard ejecutivo ===== */
 const exCfg = () => (ui.ex ||= { dir: '', urg: '', fase: '' });
+const exName = e => { const c = [...(S.settings.equipo || []), ...(typeof gcon !== 'undefined' ? gcon.list : [])].find(x => x.e === e && x.n); return c ? c.n : nameOf(e); };
 const exPct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function exData(noFase) {
   const c = exCfg(), t0 = today(), t7 = addDays(t0, 7);
@@ -65,7 +66,7 @@ function renderExec(m) {
   // Carga por persona
   const pers = new Map(); d.pend.forEach(t => t.assignees.forEach(a => pers.set(a.email, (pers.get(a.email) || 0) + 1)));
   const topP = [...pers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8), maxP = Math.max(1, ...topP.map(x => x[1]));
-  const carga = topP.length ? topP.map(([e, n]) => `<div class="exrow"><div class="exlb"><span>${esc(nameOf(e))}</span></div>${exBar(n / maxP * 100, 'var(--viz-s1)', 10)}<div class="exv">${n}</div></div>`).join('') : '<p class="hint">Aún no hay tareas pendientes asignadas.</p>';
+  const carga = topP.length ? topP.map(([e, n]) => `<div class="exrow"><div class="exlb"><span>${esc(exName(e))}</span></div>${exBar(n / maxP * 100, 'var(--viz-s1)', 10)}<div class="exv">${n}</div></div>`).join('') : '<p class="hint">Aún no hay tareas pendientes asignadas.</p>';
 
   m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🏛 Dashboard ejecutivo<span class="sub">${d.lists.length} listas · ${d.ts.length} tareas</span></h1><div class="tools"><button data-act="exPrint">🖨 PDF</button></div></div>
   <div class="scroll exdash" id="scroll">
