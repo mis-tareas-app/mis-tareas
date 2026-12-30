@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Dashboard ejecutivo ===== */
-const exCfg = () => (ui.ex ||= { dir: '', urg: '', fase: '' });
+const exCfg = () => (ui.ex ||= { dir: '', urg: '', fase: '', open: {} });
 const exName = e => { const c = [...(S.settings.equipo || []), ...(typeof gcon !== 'undefined' ? gcon.list : [])].find(x => x.e === e && x.n); return c ? c.n : nameOf(e); };
 const exPct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function exData(noFase) {
@@ -60,8 +60,8 @@ function renderExec(m) {
   const tabla = aten.length ? exTb(aten) : '<p class="hint">No hay listas de suples con pasos pendientes con estos filtros.</p>';
   const decor = x => ({ ...x, dias: x.f.last ? dayDiff(t0, ymd(new Date(x.f.last))) : 999, u: x.l.urg || 0, cm: S.tasks.find(t => t.listId === x.l.id && t.cmt && !t.done)?.cmt || '' });
   const porFase = FASES.map((f, i) => ({ f, i, xs: d.su.filter(x => x.f.fase === i).map(decor).sort((a, b) => b.dias - a.dias) })).filter(g => g.xs.length)
-    .map(g => `<h4 class="exfh"><span class="exph" style="--c:${g.f[2]}">${g.i + 1}</span>${esc(g.f[0])} <em>${g.xs.length} listas</em></h4>${exTb(g.xs)}`).join('') || '<p class="hint">No hay listas en esta fase con estos filtros.</p>';
-  const cardFase = exCard(c.fase === '' ? 'Listas por fase' : 'Listas en la fase ' + (+c.fase + 1), c.fase === '' ? 'todas las listas de suples, agrupadas por fase' : 'pulsa una fila para abrir la lista', porFase, 'span3');
+    .map(g => `<details class="exfd" data-i="${g.i}" ${c.fase !== '' || (c.open || {})[g.i] ? 'open' : ''}><summary class="exfh"><span class="exph" style="--c:${g.f[2]}">${g.i + 1}</span>${esc(g.f[0])} <em>${g.xs.length} listas</em></summary>${exTb(g.xs)}</details>`).join('') || '<p class="hint">No hay listas en esta fase con estos filtros.</p>';
+  const cardFase = exCard(c.fase === '' ? 'Listas por fase' : 'Listas en la fase ' + (+c.fase + 1), c.fase === '' ? 'pulsa una fase para desplegar sus listas' : 'pulsa una fila para abrir la lista', porFase, 'span3');
 
   // Carga por persona
   const pers = new Map(); d.pend.forEach(t => t.assignees.forEach(a => pers.set(a.email, (pers.get(a.email) || 0) + 1)));
@@ -89,3 +89,4 @@ document.addEventListener('click', e => {
   else if (b.dataset.act === 'exOpen') { ui.view = 'list:' + b.dataset.l; ui.sel = null; render(); }
   else window.print();
 });
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('exfd')) exCfg().open[d.dataset.i] = d.open; }, true);
