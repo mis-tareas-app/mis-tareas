@@ -763,3 +763,10 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 .xpl{display:grid;grid-template-columns:130px 78px 1fr;gap:8px;padding:7px 6px;border-radius:8px;cursor:pointer;font-size:13.5px;align-items:baseline}.xpl:hover{background:var(--hover)}
 .xpl b{font-weight:600}.xpl.over b{color:#d32f2f}.xpl.soon b{color:#e65100}.xpl span{color:var(--mut);font-size:12.5px}.xpl em{font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:700px){.xdash{grid-template-columns:1fr}.xpl{grid-template-columns:100px 1fr}.xpl span{display:none}}
+/* Hoy, aviso de conexión, expedientes: cronología, selección masiva */
+#syncwarn{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:9999;background:#b3261e;color:#fff;padding:8px 16px;border-radius:99px;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:92vw;text-align:center}#syncwarn[hidden]{display:none}
+.xpl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xbulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:color-mix(in srgb,var(--sel) 70%,transparent);padding:8px 12px;border-radius:12px;margin:0 0 10px}.xbulk label{font-size:12.5px;display:flex;align-items:center;gap:5px;color:var(--mut)}.xbulk select,.xbulk input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.xtl{margin-top:14px}.xtl-l{display:flex;gap:0;overflow-x:auto;padding:6px 0}.xtl-e{position:relative;flex:1;min-width:92px;padding-top:16px;font-size:12px;text-align:center}.xtl-e::before{content:"";position:absolute;top:5px;left:0;right:0;height:2px;background:var(--line)}
+.xtl-e i{position:absolute;top:0;left:50%;margin-left:-5px;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--mut)}.xtl-e.past i{background:var(--mut)}.xtl-e.over i{background:#d32f2f;border-color:#d32f2f}
+.xtl-e b{display:block;font-weight:600}.xtl-e span{color:var(--mut)}.xtl .xpl{grid-template-columns:110px 90px 1fr}

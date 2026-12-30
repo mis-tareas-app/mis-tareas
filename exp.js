@@ -30,11 +30,12 @@ function expForm(t) {
     <label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>
     <label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>
     <label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
+    ${xTimeline(t)}${xLinked(t)}
     <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button></div></div>`;
 }
 
 /* ---- tabla ---- */
-const xs = () => (ui.xs ||= { sort: '', dir: 1, q: '', estado: '', sentido: '', all: false });
+const xs = () => (ui.xs ||= { sort: '', dir: 1, q: '', estado: '', sentido: '', all: false, sel: [] });
 const xHidden = () => { try { return JSON.parse(localStorage.getItem('mt_xhide') || '[]'); } catch { return []; } };
 const XSHORT = { estado: 'Estado', sentido: 'Sentido', notif: 'Notificación', vista: 'Vista', carpeta: 'Carpeta', abogado: 'Abogado' };
 const xCols = all => [...(all ? [['_l', 'Lista']] : []), ...XF.map(f => [f[0], XSHORT[f[0]] || f[1], f[2], f[3]]), ['start', 'Entrada', 'date'], ['due', 'Salida', 'date'], ['note', 'Observaciones']];
@@ -59,7 +60,7 @@ function expTable(list, active, done) {
     const late = k === 'due' && v && !t.done && v < today(), vv = ty === 'date' && v ? fmtDate(v) : v;
     return `<td data-act="open" class="${late ? 'over' : ''}">${k === 'id' ? `<b>${esc(vv)}</b>` : esc(vv)}${k === cols[0][0] && !Object.values(x).some(Boolean) ? `<i class="hint">${esc(t.title)}</i>` : ''}</td>`;
   };
-  const tr = t => `<tr class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"><td class="xc"><button class="chk" data-act="toggle" aria-label="Completar">✓</button></td>${cols.map(c => cell(t, c)).join('')}</tr>`;
+  const tr = t => `<tr class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"><td class="xc"><input type="checkbox" data-xsel="${t.id}" ${(s.sel || []).includes(t.id) ? 'checked' : ''} aria-label="Seleccionar"></td><td class="xc"><button class="chk" data-act="toggle" aria-label="Completar">✓</button></td>${cols.map(c => cell(t, c)).join('')}</tr>`;
   const th = c => `<th class="xs ${s.sort === c[0] ? 'on' : ''}" data-act="xsort" data-k="${c[0]}" title="Ordenar">${c[1]}${s.sort === c[0] ? (s.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   const opt = (arr, cur) => `<option value="">Todos</option>${arr.map(o => `<option ${cur === o ? 'selected' : ''}>${o}</option>`).join('')}`;
   return `<div class="xbar noprint"><button class="pill" data-act="expNew" data-l="${list.id}">＋ Nuevo expediente</button>
@@ -67,9 +68,13 @@ function expTable(list, active, done) {
     <label>Estado <select id="xe">${opt(ESTADOS, s.estado)}</select></label><label>Sentido <select id="xsn">${opt(SENTIDOS, s.sentido)}</select></label>
     <label class="xchk"><input type="checkbox" id="xall" ${s.all ? 'checked' : ''}> Todo el grupo</label>
     <details class="xcol"><summary class="pill">Columnas</summary><div>${allc.map(c => `<label><input type="checkbox" data-xcol="${c[0]}" ${hid.includes(c[0]) ? '' : 'checked'}> ${c[1]}</label>`).join('')}</div></details>
-    <button class="pill" data-act="xcsv" title="Se abre en Excel">⇩ Excel</button><button class="pill" data-act="xprint">🖨 PDF / imprimir</button>
+    <button class="pill" data-act="xcsv" title="Se abre en Excel">⇩ Excel</button><button class="pill" data-act="ximp" title="Importar un CSV (Excel guardado como CSV)">⇧ Importar</button><input type="file" id="ximpf" accept=".csv,text/csv" hidden><button class="pill" data-act="xprint">🖨 PDF / imprimir</button>
     <span class="hint">${A.length} abiertos · ${D.length} cerrados${s.all ? ' del grupo' : ''}</span></div>
-    <div class="tw xwrap"><table class="xtb"><thead><tr><th></th>${cols.map(th).join('')}</tr></thead><tbody>${A.map(tr).join('')}${D.length ? `<tr class="xsep"><td colspan="${cols.length + 1}">Completados (${D.length})</td></tr>${D.map(tr).join('')}` : ''}</tbody></table></div>`;
+    ${(s.sel || []).length ? `<div class="xbulk noprint"><b>${s.sel.length} seleccionados</b>
+      <label>Estado <select data-xb="estado"><option value="">—</option>${ESTADOS.map(o => `<option>${o}</option>`).join('')}</select></label>
+      <label>Sentido <select data-xb="sentido"><option value="">—</option>${SENTIDOS.map(o => `<option>${o}</option>`).join('')}</select></label>
+      <label>Plazo <input type="date" data-xb="plazo"></label><button class="pill" data-act="xbdone">✓ Completar</button><button class="pill" data-act="xbclr">Quitar selección</button></div>` : ''}
+    <div class="tw xwrap"><table class="xtb"><thead><tr><th class="xc"><input type="checkbox" id="xselall" aria-label="Seleccionar todos"></th><th></th>${cols.map(th).join('')}</tr></thead><tbody>${A.map(tr).join('')}${D.length ? `<tr class="xsep"><td colspan="${cols.length + 2}">Completados (${D.length})</td></tr>${D.map(tr).join('')}` : ''}</tbody></table></div>`;
 }
 function xRerender(focusId) { renderMain(); if (focusId) { const e = document.getElementById(focusId); if (e) { e.focus(); const l = e.value.length; try { e.setSelectionRange(l, l); } catch { } } } }
 document.addEventListener('input', e => { if (e.target.id === 'xq') { xs().q = e.target.value; clearTimeout(xs().tm); xs().tm = setTimeout(() => xRerender('xq'), 200); } });
@@ -79,10 +84,13 @@ document.addEventListener('change', e => {
   else if (t0.id === 'xsn') { xs().sentido = t0.value; xRerender(); }
   else if (t0.id === 'xall') { xs().all = t0.checked; xRerender(); }
   else if (t0.dataset?.xcol) { const h = xHidden().filter(k => k !== t0.dataset.xcol); if (!t0.checked) h.push(t0.dataset.xcol); localStorage.setItem('mt_xhide', JSON.stringify(h)); renderMain(); const d = document.querySelector('.xcol'); if (d) d.open = true; }
+  else if (t0.dataset?.xsel) { const a = xs().sel; const i = a.indexOf(t0.dataset.xsel); if (t0.checked && i < 0) a.push(t0.dataset.xsel); else if (!t0.checked && i >= 0) a.splice(i, 1); xRerender(); }
+  else if (t0.id === 'xselall') { xs().sel = t0.checked ? [...document.querySelectorAll('.xtb tr.task')].map(r => r.dataset.id) : []; xRerender(); }
+  else if (t0.dataset?.xb) { if (!t0.value) return; const ts = xs().sel.map(T).filter(Boolean); ts.forEach(t => expSet(t, t0.dataset.xb, t0.value)); save(); toast('✓ ' + ts.length + ' expedientes actualizados'); xRerender(); }
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"]'); if (!b) return;
+  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'expNew') {
     const t = baseTask({ listId: b.dataset.l, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
@@ -99,7 +107,10 @@ document.addEventListener('click', e => {
     const rows = [[...cols.map(c => q(c[1])), q('Completado')].join(';'), ...[...A, ...D].map(t => [...cols.map(c => q(dt.includes(c[0]) && xVal(t, c[0]) ? fmtDate(xVal(t, c[0])) : xVal(t, c[0]))), q(t.done ? 'Sí' : '')].join(';'))];
     const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a2 = document.createElement('a');
     a2.href = URL.createObjectURL(blob); a2.download = 'expedientes-' + today() + '.csv'; a2.click(); setTimeout(() => URL.revokeObjectURL(a2.href), 2000);
-  } else if (a === 'xprint') {
+  } else if (a === 'xbclr') { xs().sel = []; renderMain(); }
+  else if (a === 'xbdone') { const ts = xs().sel.map(T).filter(t => t && !t.done); ts.forEach(toggleDone); xs().sel = []; toast('✓ ' + ts.length + ' completados'); renderMain(); }
+  else if (a === 'ximp') { document.getElementById('ximpf')?.click(); }
+  else if (a === 'xprint') {
     const st = document.createElement('style'); st.textContent = '@page{size:landscape;margin:10mm}'; document.head.appendChild(st);
     window.addEventListener('afterprint', () => st.remove(), { once: true }); window.print();
   }
@@ -115,4 +126,45 @@ function expDashCard() {
   const rows = pl.map(t => { const d = dayDiff(expOf(t).plazo, t0), cls = d < 0 ? 'over' : d <= 7 ? 'soon' : '';
     return `<div class="xpl ${cls}" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}"><b>${d < 0 ? 'Vencido hace ' + -d + ' d' : d === 0 ? 'Hoy' : 'en ' + d + ' d'}</b><span>${fmtDate(expOf(t).plazo)}</span><em>${esc(t.title)}</em></div>`; }).join('');
   return exCard('Expedientes y plazos', `${ts.length} abiertos`, `<div class="xdash"><div><h4>Por estado</h4>${bars}</div><div><h4>Plazos de los próximos 30 días</h4>${rows || '<p class="hint">Ningún plazo en los próximos 30 días.</p>'}</div></div>`, 'span3');
+}
+
+/* ---- importar expedientes desde CSV (Excel → Guardar como CSV) ---- */
+const xNorm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+function xCsvParse(txt) {
+  txt = txt.replace(/^\ufeff/, ''); const first = txt.split(/\r?\n/)[0], d = (first.match(/;/g) || []).length >= (first.match(/,/g) || []).length ? ';' : ',';
+  const rows = []; let r = [], c = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const ch = txt[i];
+    if (q) { if (ch === '"') { if (txt[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"') q = true; else if (ch === d) { r.push(c); c = ''; } else if (ch === '\n') { r.push(c); rows.push(r); r = []; c = ''; } else if (ch !== '\r') c += ch; }
+  if (c || r.length) { r.push(c); rows.push(r); } return rows.filter(x => x.some(v => v.trim()));
+}
+const xDate = v => { v = String(v || '').trim(); let m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/); if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; return /^\d{4}-\d\d-\d\d$/.test(v) ? v : ''; };
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'ximpf' || !e.target.files[0]) return;
+  const list = L((ui.view || '').replace('list:', '')); if (!list || !isExp(list)) return;
+  const rows = xCsvParse(await e.target.files[0].text()); e.target.value = '';
+  if (rows.length < 2) return toast('El archivo no tiene filas.');
+  const map = {}; xCols(false).forEach(c => { map[xNorm(c[1])] = c[0]; }); Object.assign(map, { 'n recurso': 'nrec', 'no recurso': 'nrec', 'plazo limite': 'plazo', 'fecha de notificacion': 'notif', 'fecha de vista': 'vista', 'cuantia': 'cuantia', 'estado del procedimiento': 'estado', 'sentido de la resolucion': 'sentido', 'abogado letrado': 'abogado', 'fecha de entrada': 'start', 'fecha de salida': 'due', 'observaciones': 'note' });
+  const keys = rows[0].map(h => map[xNorm(h)] || ''), ok = keys.filter(Boolean);
+  if (!ok.length) return toast('No reconozco las columnas. Usa la cabecera que sale al exportar a Excel.');
+  const body = rows.slice(1);
+  if (!confirm(`Importar ${body.length} expedientes en «${list.name}»?\nColumnas reconocidas: ${ok.length} de ${keys.length}.\nLos datos se guardarán en la nube como el resto de tareas.`)) return;
+  body.forEach(r => { const t = baseTask({ listId: list.id, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
+    keys.forEach((k, i) => { const v = (r[i] || '').trim(); if (!k || !v) return; if (k === 'start' || k === 'due') t[k] = xDate(v) || t[k]; else if (k === 'note') t.note = v; else if (['notif', 'plazo', 'vista'].includes(k)) t.exp[k] = xDate(v); else if (k !== 'completado' && k !== '_l') t.exp[k] = v; });
+    t.title = expTitle(t); S.tasks.push(t); });
+  save(); renderMain(); toast('⇧ ' + body.length + ' expedientes importados');
+});
+
+/* ---- cronología y expedientes vinculados (ficha) ---- */
+function xTimeline(t) {
+  const x = expOf(t), ev = [['Entrada', t.start], ['Notificación', x.notif], ['Plazo', x.plazo], ['Vista', x.vista], ['Salida', t.due]].filter(e => e[1]).sort((a, b) => a[1].localeCompare(b[1]));
+  if (ev.length < 2) return '';
+  const t0 = today();
+  return `<div class="xtl"><div class="xfh">🕑 Cronología</div><div class="xtl-l">${ev.map(([n, d]) => `<div class="xtl-e ${d <= t0 ? 'past' : ''} ${n === 'Plazo' && !t.done && d < t0 ? 'over' : ''}"><i></i><b>${n}</b><span>${fmtDate(d)}</span></div>`).join('')}</div></div>`;
+}
+function xLinked(t) {
+  const x = expOf(t), k = [x.nrec, x.id].map(v => (v || '').trim().toLowerCase()).filter(Boolean); if (!k.length) return '';
+  const rel = expTasks().filter(o => o.id !== t.id && [expOf(o).nrec, expOf(o).id].some(v => v && k.includes(v.trim().toLowerCase())));
+  if (!rel.length) return '';
+  return `<div class="xtl"><div class="xfh">🔗 Mismo recurso o ID (${rel.length})</div>${rel.map(o => `<div class="xpl" data-act="gOpen" data-l="${o.listId}" data-id="${o.id}"><b>${esc(expOf(o).estado || '—')}</b><span>${esc(L(o.listId)?.name || '')}</span><em>${esc(o.title)}</em></div>`).join('')}</div>`;
 }
