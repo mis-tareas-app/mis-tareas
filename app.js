@@ -134,7 +134,7 @@ function viewTasks(v) {
   if (v === 'myday') return ts.filter(t => t.myDay === today());
   if (v === 'important') return ts.filter(t => t.important);
   if (v === 'urgent') return ts.filter(t => t.urg > 0);
-  if (v === 'planned') return ts.filter(t => t.due);
+  if (v === 'planned') return ts.filter(t => t.due || (t.reminder || '').length >= 10);
   if (v === 'week') return ts.filter(t => t.due && dayDiff(t.due, today()) <= 6);
   if (v === 'all') return ts;
   if (v === 'waiting') return ts.filter(t => t.wait && !t.done);
@@ -312,7 +312,7 @@ function metaOf(t, showList) {
   if (t.wait && !t.done) m.push(`<span class="waitc">⏸ Espera: ${esc(t.wait)}${t.waitSince ? ` · ${dayDiff(today(), t.waitSince)} d` : ''}</span>`);
   if (t.start && !t.due) m.push(`▶ desde ${fmtDate(t.start)}`);
   if (t.due) m.push(`<span class="${over ? 'over' : ''}">📅 ${days(t) ? fmtDate(t.start) + ' → ' : ''}${fmtDate(t.due)}${t.time ? ' ' + t.time : ''}${days(t) ? ` (${days(t)} d)` : ''}</span>`);
-  if (t.reminder) m.push('🔔');
+  if (t.reminder) m.push(t.due || (t.reminder || '').length < 10 ? '🔔' : `<span title="Recordatorio">🔔 ${fmtDate(t.reminder.slice(0, 10))} ${t.reminder.slice(11, 16)}</span>`);
   if (t.repeat) m.push('🔁');
   if (t.attachments.length) m.push('📎');
   if (t.note) m.push('📝');
@@ -354,7 +354,9 @@ function renderMain() {
   let body = '';
   if (v === 'planned') {
     const g = { 'Atrasadas': [], 'Hoy': [], 'Mañana': [], 'Esta semana': [], 'Más adelante': [] }, t0 = today();
-    active.forEach(t => { const n = dayDiff(t.due, t0); (n < 0 ? g['Atrasadas'] : n === 0 ? g['Hoy'] : n === 1 ? g['Mañana'] : n <= 7 ? g['Esta semana'] : g['Más adelante']).push(t); });
+    const pd = t => t.due || (t.reminder || '').slice(0, 10);
+    if (sortKey === 'due') active.sort((a, b) => pd(a).localeCompare(pd(b)) || (a.time || (a.due ? '' : (a.reminder || '').slice(11))).localeCompare(b.time || (b.due ? '' : (b.reminder || '').slice(11))));
+    active.forEach(t => { const n = dayDiff(pd(t), t0); (n < 0 ? g['Atrasadas'] : n === 0 ? g['Hoy'] : n === 1 ? g['Mañana'] : n <= 7 ? g['Esta semana'] : g['Más adelante']).push(t); });
     body = Object.entries(g).filter(([, a]) => a.length).map(([k, a]) => `<div class="secH">${k} <span class="ct">${a.length}</span></div>` + a.map(t => row(t)).join('')).join('');
   } else if (v === 'week') {
     const g = {}, t0 = today(), dn = d => new Date(d + 'T00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
