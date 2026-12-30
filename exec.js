@@ -68,7 +68,7 @@ function renderExec(m) {
   const topP = [...pers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8), maxP = Math.max(1, ...topP.map(x => x[1]));
   const carga = topP.length ? topP.map(([e, n]) => `<div class="exrow"><div class="exlb"><span>${esc(exName(e))}</span></div>${exBar(n / maxP * 100, 'var(--viz-s1)', 10)}<div class="exv">${n}</div></div>`).join('') : '<p class="hint">Aún no hay tareas pendientes asignadas.</p>';
 
-  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🏛 Dashboard ejecutivo<span class="sub">Grupo SUPLES · ${d.lists.length} listas · ${d.ts.length} tareas</span></h1><div class="tools"><button data-act="exPrint">🖨 PDF</button></div></div>
+  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🏛 Dashboard ejecutivo<span class="sub">Grupo SUPLES · ${d.lists.length} listas · ${d.ts.length} tareas</span></h1><div class="tools"><button data-act="exMail">✉ Enviarme resumen</button><button data-act="exPrint">🖨 PDF</button></div></div>
   <div class="scroll exdash" id="scroll">
     <div class="exhero"><div class="exti"><h2>Resumen de situación</h2><span>${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
       <div class="exks">${exKpi(d.su.length, 'Listas de suples', `${pub} con resolución publicada`)}${exKpi(avance + '%', 'Avance global', `${d.suDone} de ${d.suTot} pasos`)}${exKpi(d.pend.length, 'Tareas pendientes', `${d.wait.length} en espera`)}${exKpi(d.late.length, 'Atrasadas', d.late.length ? 'requieren atención' : 'todo al día', d.late.length ? 'bad' : 'ok')}${exKpi(d.week.length, 'Vencen en 7 días', 'próxima semana')}</div></div>
@@ -84,9 +84,18 @@ function renderExec(m) {
     </div></div>`;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="exf"],[data-act="exOpen"],[data-act="exPrint"]'); if (!b) return;
+  const b = e.target.closest('[data-act="exf"],[data-act="exOpen"],[data-act="exPrint"],[data-act="exMail"]'); if (!b) return;
   if (b.dataset.act === 'exf') { const c = exCfg(); c[b.dataset.k] = c[b.dataset.k] === b.dataset.v ? '' : b.dataset.v; renderMain(); }
   else if (b.dataset.act === 'exOpen') { ui.view = 'list:' + b.dataset.l; ui.sel = null; render(); }
+  else if (b.dataset.act === 'exMail') exMail();
   else window.print();
 });
 document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('exfd')) exCfg().open[d.dataset.i] = d.open; }, true);
+function exMail() {
+  const d = exData(), t0 = today(), pub = d.su.filter(x => x.f.fase === FASES.length - 1).length, av = exPct(d.suDone, d.suTot);
+  const fases = FASES.map((f, i) => ({ f, n: d.su.filter(x => x.f.fase === i).length })).filter(x => x.n).map(x => `  · ${x.f[0]}: ${x.n}`).join('\n');
+  const lt = d.late.slice(0, 15).map(t => `  · ${t.title} (${L(t.listId)?.name || ''}) — vencía ${fmtDate(t.due)}`).join('\n');
+  const aten = d.su.filter(x => x.f.next && x.f.last).map(x => ({ n: x.l.name, d: dayDiff(t0, ymd(new Date(x.f.last))) })).sort((a, b) => b.d - a.d).slice(0, 8).map(x => `  · ${x.n}: ${x.d} días sin avance`).join('\n');
+  const body = `Resumen semanal — supletorias (${fmtDate(t0)})\n\nListas de suples: ${d.su.length} (${pub} con resolución definitiva publicada)\nAvance global: ${av}% (${d.suDone} de ${d.suTot} pasos)\nTareas pendientes: ${d.pend.length} (${d.wait.length} en espera)\nAtrasadas: ${d.late.length}\nVencen en 7 días: ${d.week.length}\n\nListas por fase:\n${fases || '  —'}\n\n${d.late.length ? 'Atrasadas:\n' + lt + '\n\n' : ''}Listas con más tiempo sin avance:\n${aten || '  —'}\n`;
+  sendMail(cloud.me || '', 'Resumen semanal de supletorias', body);
+}
