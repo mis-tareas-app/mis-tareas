@@ -724,3 +724,14 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 .chat{position:relative}.mpop{position:absolute;left:0;right:70px;bottom:52px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:4px;z-index:30;max-height:220px;overflow:auto}
 .mpi{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13.5px}.mpi small{color:var(--mut);margin-left:auto}.mpi.on,.mpi:hover{background:var(--sel)}
 .mtn{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);border-radius:6px;padding:0 4px;font-weight:600}
+/* ===== Listas de expedientes ===== */
+.xbar{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+.xwrap{background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 6px 18px rgba(0,0,0,.04);padding:6px 10px}
+.xtb{width:100%;border-collapse:collapse;font-size:13.5px}.xtb th{text-transform:uppercase;letter-spacing:.05em;font-size:11px;color:var(--mut);text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.xtb td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}.xtb tr.task{cursor:pointer}.xtb tr.task:hover{background:var(--hover)}.xtb tr.sel{background:var(--sel)}
+.xtb tr.done td{opacity:.55}.xtb td.xc{width:34px}.xtb td.xo{color:var(--mut);max-width:340px}.xtb td.over{color:var(--over);font-weight:600}
+.xtb .xsep td{font-weight:600;color:var(--mut);background:color-mix(in srgb,var(--bg2) 60%,transparent);border-radius:8px}
+.xf .xfh{font-weight:650;margin-bottom:8px}.xgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.xl{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}.xl.xw{grid-column:1/-1}
+.xl input,.xl textarea{font:inherit;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+#detail:has(.xf) .drow:has(input[data-f="start"]),#detail:has(.xf) .drow:has(input[data-f="due"]),#detail:has(.xf) .dsec.note{display:none}

@@ -364,7 +364,8 @@ function renderMain() {
     if (sortKey === 'due') active.sort((a, b) => planD(a).localeCompare(planD(b)) || (a.time || (a.due ? '' : (a.reminder || '').slice(11))).localeCompare(b.time || (b.due ? '' : (b.reminder || '').slice(11))));
     active.forEach(t => { const n = dayDiff(planD(t), t0), k = n < 0 ? 'Atrasadas' : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : dn(planD(t)); (g[k] ||= []).push(t); });
     body = Object.entries(g).map(([k, a]) => `<div class="secH">${k} <span class="ct">${a.length}</span></div>` + a.map(t => row(t)).join('')).join('');
-  } else if (ph) body = ph.html;
+  } else if (list && typeof isExp === 'function' && isExp(list)) body = expTable(list, active, done);
+  else if (ph) body = ph.html;
   else if (list && secOk && !ui.noSec) {
     ui.secOff ||= new Set(JSON.parse(localStorage.getItem('todo.secoff') || '[]'));
     const g = new Map([['', []]]); active.forEach(t => { if (!g.has(t.sec || '')) g.set(t.sec || '', []); g.get(t.sec || '').push(t); });
@@ -422,6 +423,7 @@ function renderDetail() {
   const rv = t.repeat ? (t.repeat.unit === 'weekdays' ? 'weekdays' : t.repeat.n === 1 ? t.repeat.unit : 'custom') : '';
   d.innerHTML = `<button class="dclose" data-act="closeDet">✕</button><div style="clear:both"></div>
   <div class="dsec"><div class="dtitle"><button class="chk" data-act="toggleSel" style="${t.done ? 'background:var(--accent);border-color:var(--accent);color:#fff' : ''}">✓</button><textarea rows="1" data-f="title">${esc(t.title)}</textarea><button class="star ${t.important ? 'on' : ''}" data-act="starSel">${t.important ? '★' : '☆'}</button></div>
+    ${typeof expForm === 'function' ? expForm(t) : ''}
     <div id="steps">${t.steps.map(stepRow).join('')}</div>
     <div class="addstep"><input type="text" id="stepIn" placeholder="＋ Añadir paso" autocomplete="off"></div></div>${progBlock(t)}
   <div class="dsec"><div class="drow"><span class="ic">🚨</span><div class="grow urgs">${URGS.map(u => `<button class="dch ${(t.urg || 0) === u[0] ? 'on' : ''}" data-act="urgSet" data-u="${u[0]}" style="--dc:${u[2]}">${u[1]}</button>`).join('')}</div></div></div>
@@ -597,6 +599,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'q') { ui.q = e.target.value; const q = ui.q.trim(); ui.view = q ? 'q:' + q : 'myday'; renderMain(); renderDetail(); return; }
   if (f === 'title') { t.title = e.target.value; autoGrow(e.target); save(); renderMain(); }
   else if (f === 'note') { t.note = e.target.value; save(); }
+  else if (f && f.startsWith('x_')) { expSet(t, f.slice(2), e.target.value); save(); renderMain(); const ti = $('#detail [data-f="title"]'); if (ti) ti.value = t.title; }
   else if (f === 'step') { t.steps.find(s => s.id === e.target.closest('.step').dataset.sid).t = e.target.value; save(); }
 });
 document.addEventListener('click', e => { if (!e.target.closest('#gsMenu, [data-act="grpSort"], [data-act="grpFlt"]')) document.getElementById('gsMenu')?.remove(); });
@@ -606,6 +609,7 @@ document.addEventListener('change', async e => {
   if (e.target.id === 'attIn') { for (const file of e.target.files) await attachFile(t, file); save(); render(); return; }
   if (!f || !t) return;
   const v = e.target.value;
+  if (f && f.startsWith('x_')) { queueSync(t.id); return; }
   if (f === 'pct') { t.pct = Math.min(100, Math.max(0, +v || 0)); save(); render(); return; }
   if (f === 'sec') { t.sec = v.trim(); save(); renderMain(); queueSync(t.id); return; }
   if (f === 'cmt') { if (v.trim()) t.cmt = v.trim(); else delete t.cmt; save(); renderMain(); queueSync(t.id); return; }
