@@ -20,13 +20,15 @@ function renderHist(m) {
   const q = h.q.toLowerCase(), rows = (h.rows || []).filter(r => (!h.list || r.list_id === h.list) && (!q || ((r.new_data || r.old_data)?.title || '').toLowerCase().includes(q)));
   const lists = [...new Set((h.rows || []).map(r => r.list_id))].map(L).filter(Boolean);
   const items = rows.map(r => { const d = r.new_data || r.old_data || {}, l = L(r.list_id), me = r.by_user && r.by_user === cloud.meId;
-    return `<div class="hrow"><div class="hwhen">${new Date(r.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}<small>${me ? 'tú' : r.by_user ? 'otra persona' : 'sistema'}</small></div>
+    return `<div class="hrow"><div class="hwhen">${new Date(r.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}<small>${me ? 'tú' : r.by_email ? esc(nameOf(r.by_email)) : r.by_user ? 'otra persona' : 'sistema'}</small></div>
       <div class="hmain"><div class="htit">${esc(d.title || 'Tarea')}</div><div class="hsub">${l ? `<span class="lchip" style="--lc:${esc(l.color || '#888')}">${esc(l.emoji || '')} ${esc(l.name)}</span>` : ''}${hDiff(r.old_data, r.new_data)}</div></div>
       <button class="pill" data-act="histUndo" data-id="${r.id}">↶ Deshacer</button></div>`; }).join('');
   m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🕘 Historial de cambios<span class="sub">últimos 45 días</span></h1></div>
   <div class="scroll exdash" id="scroll"><div class="dfbar"><label>Buscar tarea<input id="hq" value="${esc(h.q)}" placeholder="título…"></label><label>Lista<select id="hl"><option value="">Todas</option>${lists.map(l => `<option value="${l.id}" ${h.list === l.id ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label><button class="pill" data-act="histReload">↻ Actualizar</button><span class="hint">${rows.length} cambios</span></div>
   <p class="hint">«Deshacer» devuelve la tarea al estado que tenía antes de ese cambio (también recupera tareas borradas).</p>
   <section class="excard span3">${h.err ? `<p class="hint">${esc(h.err)}</p>` : h.rows === null ? '<p class="hint">Cargando…</p>' : items || '<p class="hint">Aún no hay cambios registrados.</p>'}</section></div>`;
+  m.querySelector('.exdash').insertAdjacentHTML('beforeend', bkHtml(h));
+  if (h.bk === undefined) { h.bk = { dias: null, dia: '', list: '', rows: null, busy: false }; bkDias(); }
   const hq = $('#hq'); if (hq) hq.oninput = e => { h.q = e.target.value; clearTimeout(h.t); h.t = setTimeout(() => { renderMain(); const x = $('#hq'); x.focus(); x.setSelectionRange(h.q.length, h.q.length); }, 250); };
   const hl = $('#hl'); if (hl) hl.onchange = e => { h.list = e.target.value; renderMain(); };
 }
@@ -79,3 +81,45 @@ document.addEventListener('click', e => {
     const t = baseTask({ title: add.slice(0, 300), note: nota.slice(0, 5000) }); S.tasks.push(t); save(); ui.view = 'list:' + t.listId; ui.sel = t.id; render(); toast('✓ Tarea añadida: ' + t.title);
   }, 500);
 })();
+
+/* Copias diarias: recuperar tareas borradas o cambiadas desde una copia (solo listas de las que eres miembro) */
+async function bkDias() {
+  const b = ui.hist.bk; if (!cloud.on || !cloud.sb) { b.dias = []; return; }
+  const { data } = await cloud.sb.rpc('backup_dias'); b.dias = data || []; b.dia ||= b.dias[0] || ''; if (ui.view === 'hist') renderMain();
+}
+function bkHtml(h) {
+  const b = h.bk; if (!b) return '';
+  const lists = S.lists.slice().sort((x, y) => x.name.localeCompare(y.name, 'es'));
+  const rows = b.rows ? (b.rows.length ? b.rows.map(r => `<div class="hrow"><div class="hwhen">${r.falta ? 'Falta' : 'Distinta'}<small>en la lista</small></div><div class="hmain"><div class="htit">${esc(r.data.title || 'Tarea')}</div><div class="hsub">${r.falta ? '<span class="hdel">Borrada o movida desde esa copia</span>' : hDiff(r.cur, r.data)}</div></div><button class="pill" data-act="bkRestore" data-id="${r.id}">↶ Restaurar</button></div>`).join('') : '<p class="hint">La lista está igual que en esa copia.</p>') : '';
+  const faltan = b.rows ? b.rows.filter(r => r.falta).length : 0;
+  return `<section class="excard span3"><header><h3>🗄 Copias diarias</h3><span>se guardan 14 días</span></header>
+    <p class="hint">Elige una lista y un día: se comparan sus tareas con la copia y puedes recuperar las borradas o devolver una tarea a como estaba.</p>
+    <div class="dfbar"><label>Lista<select id="bkl"><option value="">Elige…</option>${lists.map(l => `<option value="${l.id}" ${b.list === l.id ? 'selected' : ''}>${esc((l.emoji || '') + ' ' + l.name)}</option>`).join('')}</select></label>
+    <label>Copia del día<select id="bkd">${b.dias === null ? '<option>Cargando…</option>' : (b.dias.length ? b.dias.map(d => `<option value="${d}" ${b.dia === d ? 'selected' : ''}>${fmtDate(d)}</option>`).join('') : '<option value="">No hay copias</option>')}</select></label>
+      <button class="pill" data-act="bkLoad">Comparar</button>${faltan > 1 ? `<button class="pill" data-act="bkAll">↶ Restaurar las ${faltan} que faltan</button>` : ''}</div>${b.busy ? '<p class="hint">Cargando…</p>' : rows}</section>`;
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'bkl') ui.hist.bk.list = e.target.value; else if (e.target.id === 'bkd') ui.hist.bk.dia = e.target.value;
+});
+async function bkCompare() {
+  const b = ui.hist.bk; if (!b.list || !b.dia) return toast('Elige lista y día');
+  b.busy = true; b.rows = null; renderMain();
+  const [bk, cur] = await Promise.all([cloud.sb.rpc('backup_tareas', { p_dia: b.dia, p_list: b.list }), cloud.sb.from('tasks').select('id,data').eq('list_id', b.list)]);
+  b.busy = false; if (bk.error) { b.rows = []; renderMain(); return toast('No se pudo leer la copia.'); }
+  const now = new Map((cur.data || []).map(x => [x.id, x.data]));
+  b.rows = (bk.data || []).filter(x => !now.has(x.id) || JSON.stringify(now.get(x.id)) !== JSON.stringify(x.data)).map(x => ({ id: x.id, list_id: x.list_id, data: x.data, cur: now.get(x.id), falta: !now.has(x.id) }));
+  renderMain();
+}
+async function bkRestore(rows) {
+  const { error } = await cloud.sb.from('tasks').upsert(rows.map(r => ({ id: r.id, list_id: r.list_id, data: r.data, updated_at: new Date().toISOString() })));
+  if (error) return toast('No se pudo restaurar.');
+  toast('↶ ' + rows.length + (rows.length > 1 ? ' tareas restauradas' : ' tarea restaurada')); const b = ui.hist.bk; b.rows = b.rows.filter(r => !rows.includes(r)); ui.hist.rows = null;
+  setTimeout(() => { cloud.pull ? cloud.pull() : 0; renderMain(); }, 700);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act="bkLoad"],[data-act="bkRestore"],[data-act="bkAll"]'); if (!b) return;
+  const k = ui.hist?.bk; if (!k) return;
+  if (b.dataset.act === 'bkLoad') bkCompare();
+  else if (b.dataset.act === 'bkRestore') { const r = (k.rows || []).find(x => x.id === b.dataset.id); if (r && confirm('¿Restaurar «' + (r.data.title || 'la tarea') + '» a como estaba en la copia del ' + fmtDate(k.dia) + '?')) bkRestore([r]); }
+  else if (b.dataset.act === 'bkAll') { const rs = (k.rows || []).filter(x => x.falta); if (rs.length && confirm('¿Restaurar las ' + rs.length + ' tareas que faltan en esta lista?')) bkRestore(rs); }
+});

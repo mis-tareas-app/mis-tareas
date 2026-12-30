@@ -104,3 +104,15 @@ document.addEventListener('click', e => {
     window.addEventListener('afterprint', () => st.remove(), { once: true }); window.print();
   }
 });
+
+/* ---- tarjeta del Dashboard ejecutivo: expedientes por estado y plazos ---- */
+function expDashCard() {
+  const ts = expTasks().filter(t => !t.done); if (!ts.length) return '';
+  const t0 = today(), cnt = {}; ts.forEach(t => { const e = expOf(t).estado || 'Sin estado'; cnt[e] = (cnt[e] || 0) + 1; });
+  const keys = [...ESTADOS, 'Sin estado'].filter(k => cnt[k]), mx = Math.max(1, ...keys.map(k => cnt[k]));
+  const bars = keys.map(k => `<div class="exrow"><div class="exlb"><span>${esc(k)}</span></div>${exBar(cnt[k] / mx * 100, k === 'Sin estado' ? '#94a3b8' : 'var(--viz-s1)', 10)}<div class="exv">${cnt[k]}</div></div>`).join('');
+  const pl = ts.filter(t => expOf(t).plazo && dayDiff(expOf(t).plazo, t0) <= 30).sort((a, b) => expOf(a).plazo.localeCompare(expOf(b).plazo));
+  const rows = pl.map(t => { const d = dayDiff(expOf(t).plazo, t0), cls = d < 0 ? 'over' : d <= 7 ? 'soon' : '';
+    return `<div class="xpl ${cls}" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}"><b>${d < 0 ? 'Vencido hace ' + -d + ' d' : d === 0 ? 'Hoy' : 'en ' + d + ' d'}</b><span>${fmtDate(expOf(t).plazo)}</span><em>${esc(t.title)}</em></div>`; }).join('');
+  return exCard('Expedientes y plazos', `${ts.length} abiertos`, `<div class="xdash"><div><h4>Por estado</h4>${bars}</div><div><h4>Plazos de los próximos 30 días</h4>${rows || '<p class="hint">Ningún plazo en los próximos 30 días.</p>'}</div></div>`, 'span3');
+}

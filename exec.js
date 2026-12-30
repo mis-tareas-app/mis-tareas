@@ -74,6 +74,7 @@ function renderExec(m) {
       <div class="exks">${exKpi(d.su.length, 'Listas de suples', `${pub} con resolución publicada`)}${exKpi(avance + '%', 'Avance global', `${d.suDone} de ${d.suTot} pasos`)}${exKpi(d.pend.length, 'Tareas pendientes', `${d.wait.length} en espera`)}${exKpi(d.late.length, 'Atrasadas', d.late.length ? 'requieren atención' : 'todo al día', d.late.length ? 'bad' : 'ok')}${exKpi(d.week.length, 'Vencen en 7 días', 'próxima semana')}</div></div>
     <div class="exfilters noprint">${filtros}</div>
     <div class="exgrid">
+      ${typeof expDashCard === 'function' && c.fase === '' && !c.dir && c.urg === '' ? expDashCard() : ''}
       ${exCard('Pipeline de fases', 'nº de listas por fase', pipeline, 'span2')}
       ${exCard('Avance por dirección', '% de tareas hechas', porDir)}
       ${exCard('Urgencia de las listas', 'nº de listas', urg)}

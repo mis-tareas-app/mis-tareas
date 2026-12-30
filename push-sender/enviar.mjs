@@ -18,6 +18,7 @@ const jobs = [];
 d.reminders.forEach(r => (porUser[r.user_id] || []).length && jobs.push({ k: r.k, subs: porUser[r.user_id], msg: { title: '⏰ Recordatorio', body: r.title || 'Tarea', tag: r.k } }));
 d.notifs.forEach(n => (porMail[(n.email || '').toLowerCase()] || []).length && jobs.push({ k: n.k, subs: porMail[n.email.toLowerCase()], msg: { title: 'Mis Tareas', body: n.text, tag: n.k } }));
 (d.stale || []).forEach(n => (porMail[(n.email || '').toLowerCase()] || []).length && jobs.push({ k: n.k, subs: porMail[n.email.toLowerCase()], msg: { title: '⚠️ Listas sin avance', body: n.text, tag: n.k } }));
+(d.plazos || []).forEach(n => (porMail[(n.email || '').toLowerCase()] || []).length && jobs.push({ k: n.k, subs: porMail[n.email.toLowerCase()], msg: { title: '⚖️ Plazo de expediente', body: n.text, tag: n.k } }));
 const hechos = new Set(), muertos = new Set();
 for (const j of jobs) {
   for (const s of j.subs) {
