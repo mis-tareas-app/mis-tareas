@@ -2,11 +2,8 @@
 /* ===== Listas de expedientes (grupo con exp:true): ID, apellidos, nombre, actuación, entrada, salida, observaciones ===== */
 const isExp = l => { const g = l && groups().find(g => g.id === lgOf(l.id)); return !!g && (!!g.exp || /^escr\/recla/i.test(g.name.trim())); };
 const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', proc: '', tipo: '', asunto: '' });
-// campos por lista: RECLAMACIONES lleva procedimiento/tipo/asunto; el resto, actuación
-const XF_ACT = [['id', 'ID'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['act', 'Actuación']];
-const XF_REC = [['id', 'ID'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['proc', 'Procedimiento'], ['tipo', 'Tipo'], ['asunto', 'Asunto']];
-const expFields = l => (l && /reclama/i.test(l.name) ? XF_REC : XF_ACT);
-const expOf = t => t.exp || EXP0;
+const XF = [['id', 'ID'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['proc', 'Procedimiento'], ['tipo', 'Tipo'], ['asunto', 'Asunto']];
+const expFields = () => XF;
 function expTitle(t) {
   const x = expOf(t), nm = [(x.ape || '').trim().toUpperCase(), (x.nom || '').trim()].filter(Boolean).join(', ');
   const rest = expFields(L(t.listId)).filter(f => !['id', 'ape', 'nom'].includes(f[0])).map(f => (x[f[0]] || '').trim());
@@ -16,7 +13,7 @@ function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTit
 function expForm(t) {
   if (!isExp(L(t.listId))) return '';
   const x = expOf(t), fl = expFields(L(t.listId)), sug = k => [...new Set(S.tasks.filter(y => y.exp && y.exp[k] && L(y.listId) && expFields(L(y.listId)) === fl).map(y => y.exp[k]))].sort();
-  const f = ([k, lb]) => { const dl = ['act', 'proc', 'tipo'].includes(k); return `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${dl ? `list="xs_${k}" autocomplete="off"` : ''}></label>${dl ? `<datalist id="xs_${k}">${sug(k).map(a => `<option value="${esc(a)}">`).join('')}</datalist>` : ''}`; };
+  const f = ([k, lb]) => { const dl = ['proc', 'tipo'].includes(k); return `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${dl ? `list="xs_${k}" autocomplete="off"` : ''}></label>${dl ? `<datalist id="xs_${k}">${sug(k).map(a => `<option value="${esc(a)}">`).join('')}</datalist>` : ''}`; };
   return `<div class="dsec xf"><div class="xfh">📁 Expediente</div><div class="xgrid">
     ${fl.map(f).join('')}
     <label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>
