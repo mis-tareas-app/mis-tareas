@@ -4,6 +4,7 @@ const isExp = l => { const g = l && groups().find(g => g.id === lgOf(l.id)); ret
 const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', proc: '', tipo: '', asunto: '' });
 const XF = [['id', 'ID'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['proc', 'Procedimiento'], ['tipo', 'Tipo'], ['asunto', 'Asunto']];
 const expFields = () => XF;
+const expOf = t => t.exp || EXP0;
 function expTitle(t) {
   const x = expOf(t), nm = [(x.ape || '').trim().toUpperCase(), (x.nom || '').trim()].filter(Boolean).join(', ');
   const rest = expFields(L(t.listId)).filter(f => !['id', 'ape', 'nom'].includes(f[0])).map(f => (x[f[0]] || '').trim());
