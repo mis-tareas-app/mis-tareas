@@ -37,20 +37,21 @@ function renderGantt(m) {
   const gs = groups().find(x => /^suples?$/i.test(x.name.trim()));
   const ls = S.lists.filter(l => (gs ? lgOf(l.id) === gs.id : typeof faseInfo === 'function' && faseInfo(l)) && (!g.dir || (l.dir || '') === (g.dir === '__none' ? '' : g.dir)));
   const pos = d => Math.max(0, Math.min(100, dayDiff(d, s0) / tot * 100));
-  const rows = ls.map(l => ({ l, f: faseInfo(l), ts: S.tasks.filter(t => t.listId === l.id && !t.done && t.due) })).filter(r => r.ts.length).sort((a, b) => a.ts.map(t => t.due).sort()[0].localeCompare(b.ts.map(t => t.due).sort()[0]));
+  const rows = ls.map(l => ({ l, f: faseInfo(l), ts: S.tasks.filter(t => t.listId === l.id && !t.done && t.due), dn: S.tasks.filter(t => t.listId === l.id && t.done && t.completedAt && ymd(new Date(t.completedAt)) >= s0) })).filter(r => r.ts.length || r.dn.length).sort((a, b) => (a.ts.map(t => t.due).sort()[0] || '9999').localeCompare(b.ts.map(t => t.due).sort()[0] || '9999') || b.dn.length - a.dn.length);
   const sin = ls.length - rows.length;
   let ticks = ''; for (let i = 0; i <= tot; i++) { const d = addDays(s0, i), dt = parseD(d); if (dt.getDay() === 1) ticks += `<i class="gtk ${dt.getDate() <= 7 ? 'mo' : ''}" style="left:${i / tot * 100}%"><span>${dt.getDate() <= 7 ? dt.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' }) : dt.getDate()}</span></i>`; }
   const body = rows.map(r => { const col = r.f ? FASES[r.f.fase][2] : '#64748b';
     const marks = r.ts.map(t => { const late = t.due < t0, p = pos(t.due), w = t.start && t.start < t.due ? Math.max(.6, pos(t.due) - pos(t.start)) : 0;
       return (w ? `<i class="gbar" style="left:${pos(t.start)}%;width:${w}%;background:${late ? 'var(--viz-late)' : col}"></i>` : '') + `<b class="gdot ${late ? 'late' : ''}" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}" style="left:${p}%;--c:${late ? 'var(--viz-late)' : col}" title="${esc(t.title)} · vence ${fmtDate(t.due)}"></b>`; }).join('');
-    return `<div class="grow"><div class="glb" data-act="exOpen" data-l="${r.l.id}"><span class="lchip" style="--lc:${esc(r.l.color || '#888')}">${esc(r.l.emoji || '')} ${esc(r.l.name)}</span>${r.f ? `<span class="exph" style="--c:${col}">${r.f.fase + 1}</span>` : ''}</div><div class="gtr">${marks}</div></div>`; }).join('');
+    const dn = r.dn.map(t => `<b class="gdone" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}" style="left:${pos(ymd(new Date(t.completedAt)))}%" title="✓ ${esc(t.title)} · hecha ${fmtDate(ymd(new Date(t.completedAt)))}"></b>`).join('');
+    return `<div class="grow"><div class="glb" data-act="exOpen" data-l="${r.l.id}"><span class="lchip" style="--lc:${esc(r.l.color || '#888')}">${esc(r.l.emoji || '')} ${esc(r.l.name)}</span>${r.f ? `<span class="exph" style="--c:${col}">${r.f.fase + 1}</span>` : ''}</div><div class="gtr">${dn}${marks}</div></div>`; }).join('');
   const chipD = (v, txt) => `<button class="dch ${g.dir === v ? 'on' : ''}" data-act="gf" data-k="dir" data-v="${esc(v)}">${esc(txt)}</button>`;
   const chipN = n => `<button class="dch ${g.days === n ? 'on' : ''}" data-act="gf" data-k="days" data-v="${n}">${n} días</button>`;
-  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>📅 Línea de tiempo<span class="sub">Grupo SUPLES · ${rows.length} listas con fechas</span></h1></div>
+  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>📅 Línea de tiempo<span class="sub">Grupo SUPLES · ${rows.length} listas con actividad o fechas</span></h1></div>
   <div class="scroll exdash" id="scroll"><div class="exfilters noprint"><div class="exfl"><span>Dirección</span>${chipD('', 'Todas')}${DIRS.map((x, i) => chipD(x, DIRSHORT[i])).join('')}</div><div class="exfl"><span>Periodo</span>${[30, 60, 90, 180].map(chipN).join('')}</div></div>
-  <section class="excard span3"><header><h3>Vencimientos pendientes</h3><span>Cada punto es una tarea pendiente con fecha (rojo = atrasada). Las barras unen inicio y fin. La línea azul es hoy. Pulsa un punto para abrir la tarea.</span></header>
-    <div class="gwrap"><div class="grow ghead"><div class="glb"></div><div class="gtr">${ticks}</div></div><div class="gbody">${body || '<p class="hint">No hay tareas con fecha con estos filtros.</p>'}<i class="gtoday" style="left:calc(var(--glw) + (100% - var(--glw)) * ${pos(t0) / 100})"></i></div></div>
-    ${sin ? `<p class="hint">${sin} listas no tienen ninguna tarea pendiente con fecha.</p>` : ''}</section></div>`;
+  <section class="excard span3"><header><h3>Vencimientos pendientes</h3><span>Punto grande = tarea pendiente con fecha (rojo = atrasada). Cuadrito verde = tarea que completaste en los últimos 14 días. Las barras unen inicio y fin. La línea azul es hoy. Pulsa un punto para abrir la tarea.</span></header>
+    <div class="gwrap"><div class="grow ghead"><div class="glb"></div><div class="gtr">${ticks}</div></div><div class="gbody">${body || '<p class="hint">No hay tareas pendientes con fecha ni completadas en los últimos 14 días con estos filtros. Pon fecha de vencimiento a las tareas para verlas aquí.</p>'}<i class="gtoday" style="left:calc(var(--glw) + (100% - var(--glw)) * ${pos(t0) / 100})"></i></div></div>
+    ${sin ? `<p class="hint">${sin} listas no tienen tareas con fecha ni completadas recientemente.</p>` : ''}</section></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="gOpen"],[data-act="gf"],[data-act="histUndo"],[data-act="histReload"]'); if (!b) return;

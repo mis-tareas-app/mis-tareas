@@ -718,3 +718,4 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 .gbar{position:absolute;top:50%;height:6px;margin-top:-3px;border-radius:99px;opacity:.35}
 .gtoday{position:absolute;top:0;bottom:0;width:2px;background:var(--accent);opacity:.7;pointer-events:none;z-index:1}
 @media (max-width:700px){.hrow{grid-template-columns:1fr auto}.hwhen{grid-column:1/-1}.gwrap{--glw:130px}}
+.gdone{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:2px;background:var(--viz-done,#2e9e57);opacity:.85;cursor:pointer}.gdone:hover{transform:scale(1.4);z-index:2}
