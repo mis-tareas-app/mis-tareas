@@ -12,7 +12,7 @@ function expForm(t) {
   if (!isExp(L(t.listId))) return '';
   const x = expOf(t), acts = [...new Set(S.tasks.filter(y => y.exp && y.exp.act && isExp(L(y.listId))).map(y => y.exp.act))].sort();
   const f = (k, lb, extra = '') => `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${extra}></label>`;
-  return `<div class="dsec xf"><div class="xfh">📁 Expediente</div><div class="xgrid">
+  return `<div class="xf"><div class="xfh">📁 Expediente</div><div class="xgrid">
     ${f('id', 'ID')}${f('ape', 'Apellidos')}${f('nom', 'Nombre')}${f('act', 'Actuación', 'list="xact" autocomplete="off"')}<datalist id="xact">${acts.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
     <label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>
     <label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>
