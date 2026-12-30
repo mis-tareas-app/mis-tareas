@@ -11,7 +11,9 @@ const today = () => ymd(new Date());
 const addDays = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d); };
 const dayDiff = (a, b) => Math.round((parseD(a) - parseD(b)) / 864e5);
 const localDT = d => `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3200); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.pointerEvents = ''; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3200); }
+let _undoFn = null;
+function toastUndo(msg, fn) { const t = $('#toast'); _undoFn = fn; t.innerHTML = ''; t.append(msg + ' '); const b = document.createElement('button'); b.textContent = '↶ Deshacer'; b.style.cssText = 'margin-left:10px;background:none;border:1px solid #fff8;color:#fff;border-radius:8px;padding:2px 10px;cursor:pointer;font:inherit'; b.onclick = () => { const f = _undoFn; _undoFn = null; t.classList.remove('show'); f && f(); }; t.append(b); t.style.pointerEvents = 'auto'; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => { t.classList.remove('show'); t.style.pointerEvents = ''; _undoFn = null; }, 7000); }
 function fmtDate(s) {
   const n = dayDiff(s, today());
   if (n === 0) return 'Hoy'; if (n === 1) return 'Mañana'; if (n === -1) return 'Ayer';
@@ -146,6 +148,7 @@ function viewTasks(v) {
   return [];
 }
 function viewTitle(v) {
+  if (v === 'sync') return 'Estado de la sincronización';
   if (v === 'hoy') return 'Hoy';
   if (v === 'exec') return 'Dashboard ejecutivo';
   if (v === 'hist') return 'Historial de cambios';
@@ -193,6 +196,7 @@ function addTask(title) {
   if (!t.title) return;
   S.tasks.push(t); ui.newDue = ''; ui.newStar = false; save(); render(); queueSync(t.id);
 }
+let _quietDone = false;
 function toggleDone(t) {
   if (!canManage(t)) { toast(`Solo ${nameOf(t.coordinator)} (coordinación) puede cerrar esta tarea`); return; }
   t.done = !t.done; if (t.done) { cloud.notify?.('done', t); } t.completedAt = t.done ? Date.now() : null;
@@ -205,11 +209,14 @@ function toggleDone(t) {
     delete c.reminded; S.tasks.push(c); queueSync(c.id); toast(`Siguiente repetición: ${fmtDate(nx)}`);
   }
   save(); render(); queueSync(t.id);
+  if (!_quietDone && !t.repeat) toastUndo(t.done ? '✓ Completada' : 'Reabierta', () => { _quietDone = true; toggleDone(t); _quietDone = false; });
 }
 function delTask(t) {
+  const canUndo = !(t.attachments || []).length && !t.gcalId, copy = t;
   if (t.gcalId) gDeleteEvent(t.gcalId);
   t.attachments.forEach(a => fileRemove(t, a));
   S.tasks = S.tasks.filter(x => x !== t); if (ui.sel === t.id) ui.sel = null; save(); render();
+  if (canUndo) toastUndo('Tarea eliminada', () => { S.tasks.push(copy); save(); render(); });
 }
 
 /* ===== render ===== */
@@ -226,8 +233,8 @@ function tagsSide(nav) {
   return `<div class="nav ${on && !ui.tagsOpen ? 'on' : ''}" role="button" data-act="tagsToggle"><span class="ic">${IC.tag}</span><span class="nm">Temáticas</span><span class="ct">${ui.tagsOpen || on ? '▾' : '▸'}</span></div>` + (ui.tagsOpen || on ? `<div class="gl">${ts.map(g => nav('tag:' + g, IC.tag, g)).join('')}</div>` : '');
 }
 function renderSide() {
-  const nav = (v, ic, nm) => `<button class="nav ${ui.view === v ? 'on' : ''}" ${v.startsWith('list:') && L(v.slice(5))?.dir ? `data-dc style="--dc:${dirCol(L(v.slice(5)).dir)}" title="${esc(L(v.slice(5)).dir)}"` : ''} data-act="view" data-v="${esc(v)}" ${v.startsWith('list:') ? `data-drop="${esc(v.slice(5))}" draggable="true"` : ''}><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span>${v.startsWith('list:') && prioN(L(v.slice(5))) ? `<span class="pbadge" title="Prioridad ${prioN(L(v.slice(5)))}">⚑${prioN(L(v.slice(5)))}</span>` : ''}${v.startsWith('list:') && L(v.slice(5))?.urg ? `<span class="ubadge" style="--c:${URGS[L(v.slice(5)).urg][2]}" title="Urgencia ${URGS[L(v.slice(5)).urg][1].toLowerCase()}">${URGS[L(v.slice(5)).urg][1]}</span>` : ''}<span class="ct">${count(v) || ''}</span></button>`;
-  const cb = cloud.on && cloud.me ? `<div class="cloudBadge">☁️ ${esc(cloud.me)}<br><span>${esc(cloud.status || '')}</span> <button data-act="notifs" title="Avisos">🔔${cloud.unread ? ` <b>${cloud.unread}</b>` : ''}</button> <button data-act="logout">Salir</button></div>` : '';
+  const nav = (v, ic, nm) => `<button class="nav ${ui.view === v ? 'on' : ''}" ${v.startsWith('list:') && L(v.slice(5))?.dir ? `data-dc style="--dc:${dirCol(L(v.slice(5)).dir)}" title="${esc(L(v.slice(5)).dir)}"` : ''} data-act="view" data-v="${esc(v)}" ${v.startsWith('list:') ? `data-drop="${esc(v.slice(5))}" draggable="true"` : ''}><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span>${v.startsWith('list:') && prioN(L(v.slice(5))) ? `<span class="pbadge" title="Prioridad ${prioN(L(v.slice(5)))}">⚑${prioN(L(v.slice(5)))}</span>` : ''}${v.startsWith('list:') && L(v.slice(5))?.urg ? `<span class="ubadge" style="--c:${URGS[L(v.slice(5)).urg][2]}" title="Urgencia ${URGS[L(v.slice(5)).urg][1].toLowerCase()}">${URGS[L(v.slice(5)).urg][1]}</span>` : ''}${v.startsWith('list:') && typeof listPlazoDot === 'function' ? listPlazoDot(L(v.slice(5))) : ''}<span class="ct">${count(v) || ''}</span></button>`;
+  const cb = cloud.on && cloud.me ? `<div class="cloudBadge">☁️ ${esc(cloud.me)}<br><span data-act="view" data-v="sync" style="cursor:pointer;text-decoration:underline dotted" title="Ver el estado de la sincronización">${esc(cloud.status || '')}</span> <button data-act="notifs" title="Avisos">🔔${cloud.unread ? ` <b>${cloud.unread}</b>` : ''}</button> <button data-act="logout">Salir</button></div>` : '';
   const dark = S.settings.theme === 'dark' || (S.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   $('#side').innerHTML = `<div class="sideTop"><button class="nav sideHide" data-act="sideHide" title="Para volver a verlo, pulsa ☰ arriba a la izquierda"><span class="ic">«</span><span class="nm">Ocultar menú</span></button><button class="themeBtn" data-act="theme" title="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}" aria-label="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}">${dark ? IC.myday : IC.moon}</button></div>` + cb + `<div class="nav ${ui.view === 'dash' ? 'on' : ''}" role="button" data-act="view" data-v="dash"><span class="ic">${IC.dash}</span><span class="nm">Panel e informes</span></div><div class="nav ${ui.view === 'cal' ? 'on' : ''}" role="button" data-act="view" data-v="cal"><span class="ic">${IC.cal}</span><span class="nm">Calendario</span></div><div class="nav ${ui.view === 'hoy' ? 'on' : ''}" role="button" data-act="view" data-v="hoy"><span class="ic">🎯</span><span class="nm">Hoy</span></div><div class="nav ${ui.view === 'exec' ? 'on' : ''}" role="button" data-act="view" data-v="exec"><span class="ic">🏛</span><span class="nm">Dashboard ejecutivo</span></div><div class="nav ${ui.view === 'gantt' ? 'on' : ''}" role="button" data-act="view" data-v="gantt"><span class="ic">📅</span><span class="nm">Línea de tiempo</span></div>${cloud.on ? `<div class="nav ${ui.view === 'hist' ? 'on' : ''}" role="button" data-act="view" data-v="hist"><span class="ic">🕘</span><span class="nm">Historial de cambios</span></div>` : ''}<div class="nav ${ui.view === 'fases' ? 'on' : ''}" role="button" data-act="view" data-v="fases"><span class="ic">${IC.fases}</span><span class="nm">Fases de supletorias</span></div><div class="sep"></div><div class="search"><input id="q" placeholder="Buscar" value="${esc(ui.q)}"><span class="sIc">${IC.search}</span></div>` +
     SMART.map(s => nav(s[0], s[1], s[2]) + (s[0] === 'waiting' ? tagsSide(nav) : '')).join('') + `<div class="nav ${ui.view === 'suples' ? 'on' : ''}" role="button" data-act="view" data-v="suples"><span class="ic">${IC.suples}</span><span class="nm">Suples</span></div>` + '<div class="sep"></div>' +
@@ -331,6 +338,7 @@ function renderMain() {
   if (v === 'dash') return renderDash(m);
   if (v === 'cal') return renderCal(m);
   if (v === 'fases') return renderFases(m);
+  if (v === 'sync') return renderSync(m);
   if (v === 'hoy') return renderHoy(m);
   if (v === 'exec') return renderExec(m);
   if (v === 'hist') return renderHist(m);

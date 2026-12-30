@@ -79,12 +79,14 @@
       }
       const st = canon(stateObj());
       if (snap.state && st !== snap.state) { const { error } = await sb.from('user_state').upsert({ user_id: cloud.meId, data: stateObj(), updated_at: new Date().toISOString() }); if (error) throw error; snap.state = st; }
-      persistLocal(); setStatus('Sincronizado');
+      persistLocal(); cloud.lastOk = Date.now(); cloud.lastErr = ''; setStatus('Sincronizado');
     } catch (e) { console.warn('push', e); cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus((navigator.onLine === false ? 'Sin conexión' : 'Error al sincronizar') + ' · se reintentará'); retry = setTimeout(push, 15000); }
     finally { pushing = false; if (again) { again = false; schedulePush(); } }
   }
   const schedulePush = () => { if (!started) return; clearTimeout(timer); timer = setTimeout(push, 700); };
   cloud.onSave = schedulePush;
+  cloud.pending = () => S.tasks.filter(t => snap.tasks[t.id]?.j !== taskJson(t)).length + Object.keys(snap.tasks).filter(id => !S.tasks.some(t => t.id === id)).length;
+  cloud.retryNow = async () => { clearTimeout(retry); clearTimeout(timer); setStatus('Sincronizando…'); try { await push(); await pull(); if (/^Sincroniz/.test(cloud.status) || cloud.status === 'Sincronizando…') setStatus('Sincronizado'); } catch (e) { cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus('Error al sincronizar'); } render(); };
 
   /* ---------- bajada ---------- */
   async function fetchAll(table) {

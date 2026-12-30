@@ -191,10 +191,11 @@ function renderCal(m) {
   ui.calSel ||= today(); ui.calMonth = ui.calSel.slice(0, 7); if (!ui.newDue) ui.newDue = ui.calSel;
   const by = {}, over = new Set(), td0 = today();
   S.tasks.filter(t => t.due && (ui.calDone || !t.done)).forEach(t => { const d = !t.done && t.due < td0 ? td0 : t.due; if (d !== t.due) over.add(t.id); (by[d] ||= []).push(t); });
+  if (typeof expTasks === 'function') expTasks().filter(t => !t.done).forEach(t => [['plazo', '⚖️ Plazo'], ['vista', '🏛 Vista']].forEach(([k, lb]) => { const d = t.exp?.[k]; if (!d) return; const c = { ...t, due: d, time: '', title: lb + ' · ' + t.title, _ev: true }, dd = d < td0 ? td0 : d; if (dd !== d) over.add(c.id); (by[dd] ||= []).push(c); }));
   const sortT = a => [...a].sort((p, q) => (p.time || '99').localeCompare(q.time || '99'));
   const ln = t => L(t.listId)?.name || '';
   const odTxt = t => over.has(t.id) ? `<em class="od" title="Atrasada: vencía el ${esc(fmtDate(t.due))}">⏪ ${esc(fmtDate(t.due))}</em> ` : '', tk = t => `<i class="tk">${t.done ? '✔' : '○'}</i>`;
-  const chip = (t, full) => `<div class="cchip task ${t.done ? 'dn' : ''} ${over.has(t.id) ? 'late' : ''} ${full ? 'full' : ''}" draggable="true" data-id="${t.id}" data-act="dash" data-do="open" style="--sc:${ST[statusOf(t)][1]}" title="${esc(t.title)} · ${esc(ln(t))}">${tk(t)}${t.time && !over.has(t.id) ? `<b>${t.time}</b> ` : ''}${odTxt(t)}${esc(t.title)}${full ? `<small>${esc(ln(t))}</small>` : ''}</div>`;
+  const chip = (t, full) => `<div class="cchip task ${t.done ? 'dn' : ''} ${over.has(t.id) ? 'late' : ''} ${full ? 'full' : ''}" draggable="${t._ev ? 'false' : 'true'}" data-id="${t.id}" data-act="dash" data-do="open" style="--sc:${ST[statusOf(t)][1]}" title="${esc(t.title)} · ${esc(ln(t))}">${tk(t)}${t.time && !over.has(t.id) ? `<b>${t.time}</b> ` : ''}${odTxt(t)}${esc(t.title)}${full ? `<small>${esc(ln(t))}</small>` : ''}</div>`;
   const evc = (e, full) => `<a class="cchip gev ${lum(e.color) > 170 ? 'lt' : ''} ${full ? 'full' : ''}" href="${esc(e.link)}" target="_blank" rel="noopener" data-act="noop" style="--sc:${esc(e.color)}" title="${esc(e.title)} · ${esc(e.cal)}">${e.time ? `<b>${e.time}</b> ` : ''}${esc(e.title)}${full ? `<small>${esc(e.cal)}</small>` : ''}</a>`;
   const HH = 48, hm = s => { const [h, mi] = s.split(':').map(Number); return h * 60 + mi; };
   const lum = c => { const h = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!h) return 0; const n = parseInt(h[1], 16); return (n >> 16) * .299 + ((n >> 8) & 255) * .587 + (n & 255) * .114; };

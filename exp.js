@@ -30,7 +30,7 @@ function expForm(t) {
     <label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>
     <label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>
     <label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
-    ${xTimeline(t)}${xLinked(t)}
+    ${xTimeline(t)}${xLog(t)}${xLinked(t)}
     <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button></div></div>`;
 }
 
@@ -44,7 +44,7 @@ function xRows(list, active, done) {
   const s = xs(), q = s.q.trim().toLowerCase();
   let A = active, D = done;
   if (s.all) { const g = lgOf(list.id), ts = S.tasks.filter(t => L(t.listId) && lgOf(t.listId) === g); A = ts.filter(t => !t.done); D = ts.filter(t => t.done); }
-  const keep = t => (!s.estado || expOf(t).estado === s.estado) && (!s.sentido || expOf(t).sentido === s.sentido) && (!q || [t.title, t.note, ...Object.values(expOf(t))].join(' ').toLowerCase().includes(q));
+  const t0 = today(), keep = t => (!s.pl7 || (expOf(t).plazo && dayDiff(expOf(t).plazo, t0) <= 7)) && (!s.noest || !expOf(t).estado) && (!s.estado || expOf(t).estado === s.estado) && (!s.sentido || expOf(t).sentido === s.sentido) && (!q || [t.title, t.note, ...Object.values(expOf(t))].join(' ').toLowerCase().includes(q));
   const srt = a => s.sort ? [...a].sort((p, r) => String(xVal(p, s.sort)).localeCompare(String(xVal(r, s.sort)), 'es', { numeric: true }) * s.dir) : a;
   return [srt(A.filter(keep)), srt(D.filter(keep))];
 }
@@ -60,12 +60,13 @@ function expTable(list, active, done) {
     const late = k === 'due' && v && !t.done && v < today(), vv = ty === 'date' && v ? fmtDate(v) : v;
     return `<td data-act="open" class="${late ? 'over' : ''}">${k === 'id' ? `<b>${esc(vv)}</b>` : esc(vv)}${k === cols[0][0] && !Object.values(x).some(Boolean) ? `<i class="hint">${esc(t.title)}</i>` : ''}</td>`;
   };
-  const tr = t => `<tr class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"><td class="xc"><input type="checkbox" data-xsel="${t.id}" ${(s.sel || []).includes(t.id) ? 'checked' : ''} aria-label="Seleccionar"></td><td class="xc"><button class="chk" data-act="toggle" aria-label="Completar">✓</button></td>${cols.map(c => cell(t, c)).join('')}</tr>`;
+  const tr = t => `<tr class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}"><td class="xc"><input type="checkbox" data-xsel="${t.id}" ${(s.sel || []).includes(t.id) ? 'checked' : ''} aria-label="Seleccionar"></td><td class="xc"><button class="chk" data-act="toggle" aria-label="Completar">✓</button></td>${cols.map(c => cell(t, c).replace('<td', `<td data-k="${c[0]}" data-l="${esc(c[1])}"`)).join('')}</tr>`;
   const th = c => `<th class="xs ${s.sort === c[0] ? 'on' : ''}" data-act="xsort" data-k="${c[0]}" title="Ordenar">${c[1]}${s.sort === c[0] ? (s.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   const opt = (arr, cur) => `<option value="">Todos</option>${arr.map(o => `<option ${cur === o ? 'selected' : ''}>${o}</option>`).join('')}`;
   return `<div class="xbar noprint"><button class="pill" data-act="expNew" data-l="${list.id}">＋ Nuevo expediente</button>
     <input id="xq" type="search" placeholder="Buscar ID, apellidos, nº recurso…" value="${esc(s.q)}">
     <label>Estado <select id="xe">${opt(ESTADOS, s.estado)}</select></label><label>Sentido <select id="xsn">${opt(SENTIDOS, s.sentido)}</select></label>
+    <label>Vista <select id="xview"><option value="">—</option><optgroup label="Predefinidas"><option value="pre:p7" ${s.view === 'pre:p7' ? 'selected' : ''}>Plazo en 7 días o vencido</option><option value="pre:noest" ${s.view === 'pre:noest' ? 'selected' : ''}>Sin estado</option><option value="pre:sent" ${s.view === 'pre:sent' ? 'selected' : ''}>Pendientes de sentencia</option></optgroup>${xViews().length ? `<optgroup label="Mis vistas">${xViews().map((v, i) => `<option value="usr:${i}" ${s.view === 'usr:' + i ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : ''}</select></label><button class="pill" data-act="xvsave" title="Guardar los filtros actuales">＋ Guardar vista</button>${(s.view || '').startsWith('usr:') ? '<button class="pill" data-act="xvdel">Borrar vista</button>' : ''}
     <label class="xchk"><input type="checkbox" id="xall" ${s.all ? 'checked' : ''}> Todo el grupo</label>
     <details class="xcol"><summary class="pill">Columnas</summary><div>${allc.map(c => `<label><input type="checkbox" data-xcol="${c[0]}" ${hid.includes(c[0]) ? '' : 'checked'}> ${c[1]}</label>`).join('')}</div></details>
     <button class="pill" data-act="xcsv" title="Se abre en Excel">⇩ Excel</button><button class="pill" data-act="ximp" title="Importar un CSV (Excel guardado como CSV)">⇧ Importar</button><input type="file" id="ximpf" accept=".csv,text/csv" hidden><button class="pill" data-act="xprint">🖨 PDF / imprimir</button>
@@ -81,6 +82,7 @@ document.addEventListener('input', e => { if (e.target.id === 'xq') { xs().q = e
 document.addEventListener('change', e => {
   const t0 = e.target;
   if (t0.id === 'xe') { xs().estado = t0.value; xRerender(); }
+  else if (t0.id === 'xview') { xApplyView(t0.value); xRerender(); }
   else if (t0.id === 'xsn') { xs().sentido = t0.value; xRerender(); }
   else if (t0.id === 'xall') { xs().all = t0.checked; xRerender(); }
   else if (t0.dataset?.xcol) { const h = xHidden().filter(k => k !== t0.dataset.xcol); if (!t0.checked) h.push(t0.dataset.xcol); localStorage.setItem('mt_xhide', JSON.stringify(h)); renderMain(); const d = document.querySelector('.xcol'); if (d) d.open = true; }
@@ -90,7 +92,7 @@ document.addEventListener('change', e => {
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"]'); if (!b) return;
+  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'expNew') {
     const t = baseTask({ listId: b.dataset.l, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
@@ -107,7 +109,11 @@ document.addEventListener('click', e => {
     const rows = [[...cols.map(c => q(c[1])), q('Completado')].join(';'), ...[...A, ...D].map(t => [...cols.map(c => q(dt.includes(c[0]) && xVal(t, c[0]) ? fmtDate(xVal(t, c[0])) : xVal(t, c[0]))), q(t.done ? 'Sí' : '')].join(';'))];
     const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a2 = document.createElement('a');
     a2.href = URL.createObjectURL(blob); a2.download = 'expedientes-' + today() + '.csv'; a2.click(); setTimeout(() => URL.revokeObjectURL(a2.href), 2000);
-  } else if (a === 'xbclr') { xs().sel = []; renderMain(); }
+  } else if (a === 'xvsave') { const nm = (prompt('Nombre de la vista:') || '').trim(); if (!nm) return; const s = xs(), v = xViews(); v.push({ name: nm, q: s.q, estado: s.estado, sentido: s.sentido, sort: s.sort, dir: s.dir, all: s.all, pl7: s.pl7, noest: s.noest }); localStorage.setItem('mt_xviews', JSON.stringify(v)); s.view = 'usr:' + (v.length - 1); renderMain(); }
+  else if (a === 'xvdel') { const s = xs(), i = +s.view.slice(4), v = xViews(); if (confirm('¿Borrar la vista «' + (v[i]?.name || '') + '»?')) { v.splice(i, 1); localStorage.setItem('mt_xviews', JSON.stringify(v)); s.view = ''; renderMain(); } }
+  else if (a === 'xlogAdd') { const t = T(b.dataset.id), d = document.getElementById('xlogd')?.value || today(), x = (document.getElementById('xlogt')?.value || '').trim(); if (!t || !x) return; t.exp ||= { ...EXP0 }; (t.exp.log ||= []).push({ d, t: x }); save(); renderDetail(); }
+  else if (a === 'xlogDel') { const t = T(b.dataset.id); if (!t?.exp?.log) return; t.exp.log.splice(+b.dataset.i, 1); save(); renderDetail(); }
+  else if (a === 'xbclr') { xs().sel = []; renderMain(); }
   else if (a === 'xbdone') { const ts = xs().sel.map(T).filter(t => t && !t.done); ts.forEach(toggleDone); xs().sel = []; toast('✓ ' + ts.length + ' completados'); renderMain(); }
   else if (a === 'ximp') { document.getElementById('ximpf')?.click(); }
   else if (a === 'xprint') {
@@ -167,4 +173,22 @@ function xLinked(t) {
   const rel = expTasks().filter(o => o.id !== t.id && [expOf(o).nrec, expOf(o).id].some(v => v && k.includes(v.trim().toLowerCase())));
   if (!rel.length) return '';
   return `<div class="xtl"><div class="xfh">🔗 Mismo recurso o ID (${rel.length})</div>${rel.map(o => `<div class="xpl" data-act="gOpen" data-l="${o.listId}" data-id="${o.id}"><b>${esc(expOf(o).estado || '—')}</b><span>${esc(L(o.listId)?.name || '')}</span><em>${esc(o.title)}</em></div>`).join('')}</div>`;
+}
+
+/* ---- vistas guardadas, actuaciones fechadas y semáforo de plazos ---- */
+const xViews = () => { try { return JSON.parse(localStorage.getItem('mt_xviews') || '[]'); } catch { return []; } };
+function xApplyView(v) {
+  const s = xs(); Object.assign(s, { view: v, q: '', estado: '', sentido: '', sort: '', dir: 1, all: false, pl7: false, noest: false });
+  if (v === 'pre:p7') { s.pl7 = true; s.sort = 'plazo'; } else if (v === 'pre:noest') s.noest = true; else if (v === 'pre:sent') { s.estado = 'Sentencia'; }
+  else if (v.startsWith('usr:')) { const u = xViews()[+v.slice(4)]; if (u) Object.assign(s, { q: u.q || '', estado: u.estado || '', sentido: u.sentido || '', sort: u.sort || '', dir: u.dir || 1, all: !!u.all, pl7: !!u.pl7, noest: !!u.noest }); }
+}
+function xLog(t) {
+  const lg = (t.exp?.log || []).map((e, i) => ({ ...e, i })).sort((a, b) => b.d.localeCompare(a.d));
+  return `<div class="xtl"><div class="xfh">📝 Actuaciones</div>${lg.map(e => `<div class="xlg"><b>${fmtDate(e.d)}</b><span>${esc(e.t)}</span><button class="ico" data-act="xlogDel" data-id="${t.id}" data-i="${e.i}" title="Quitar">✕</button></div>`).join('')}
+    <div class="xlgn"><input type="date" id="xlogd" value="${today()}"><input type="text" id="xlogt" placeholder="Ej.: enviado el expediente al juzgado"><button class="pill" data-act="xlogAdd" data-id="${t.id}">Añadir</button></div></div>`;
+}
+function listPlazoDot(l) {
+  if (!l || !isExp(l)) return ''; const t0 = today();
+  const ds = S.tasks.filter(t => t.listId === l.id && !t.done && t.exp?.plazo).map(t => dayDiff(t.exp.plazo, t0)); if (!ds.length) return '';
+  const m = Math.min(...ds); return m < 0 ? '<i class="pdot over" title="Hay plazos vencidos">●</i>' : m <= 7 ? '<i class="pdot soon" title="Plazo en 7 días o menos">●</i>' : '';
 }

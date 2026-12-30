@@ -35,3 +35,62 @@ function renderHoy(m) {
 })();
 /* Ctrl+K / ⌘K: ir al buscador */
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.body.classList.remove('noside'); $('#q')?.focus(); $('#q')?.select(); } });
+
+/* ===== Estado de la sincronización ===== */
+try { caches.keys().then(k => { window.__ver = k.filter(x => /^todo-v/.test(x)).join(', '); }); } catch { }
+function renderSync(m) {
+  m.dataset.bg = 'none'; m.style.background = '';
+  const ago = ts => { if (!ts) return 'aún no en esta sesión'; const s = Math.round((Date.now() - ts) / 1000); return s < 60 ? 'hace ' + s + ' s' : s < 3600 ? 'hace ' + Math.round(s / 60) + ' min' : new Date(ts).toLocaleString('es-ES'); };
+  const ver = window.__ver || '—';
+  const pend = cloud.pending ? cloud.pending() : 0, off = navigator.onLine === false;
+  const row = (k, v, cls = '') => `<div class="srow"><span>${k}</span><b class="${cls}">${v}</b></div>`;
+  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🔄 Estado de la sincronización</h1></div>
+  <div class="scroll exdash" id="scroll"><section class="excard span3"><header><h3>Ahora mismo</h3></header>
+    ${row('Estado', esc(cloud.status || (cloud.on ? '—' : 'Sin nube (solo este dispositivo)')), /^Sincronizado/.test(cloud.status || '') ? 'ok' : 'bad')}
+    ${row('Red del dispositivo', off ? 'Sin red' : 'Con red', off ? 'bad' : 'ok')}
+    ${row('Última sincronización correcta', ago(cloud.lastOk))}
+    ${row('Cambios pendientes de enviar', String(pend), pend ? 'bad' : 'ok')}
+    ${row('Último error', esc(cloud.lastErr || 'ninguno'), cloud.lastErr ? 'bad' : 'ok')}
+    ${row('Cuenta', esc(cloud.me || '—'))}${row('Versión de la app', esc(ver))}
+    ${row('Tareas / listas en este dispositivo', S.tasks.length + ' / ' + S.lists.length)}
+    <div class="xacts"><button class="pill" data-act="syncNow">↻ Reintentar ahora</button><button class="pill" data-act="syncReload">⟳ Actualizar la app (borra la caché y recarga)</button></div>
+    <p class="hint">«Actualizar la app» no borra tus datos: solo descarga de nuevo el programa. Si el móvil se queda con una versión vieja, es lo que arregla.</p></section></div>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act="syncNow"],[data-act="syncReload"],#syncwarn'); if (!b) return;
+  if (b.id === 'syncwarn') { ui.view = 'sync'; ui.sel = null; render(); return; }
+  if (b.dataset.act === 'syncNow') { toast('Sincronizando…'); await cloud.retryNow?.(); if (ui.view === 'sync') renderMain(); toast(/^Sincronizado/.test(cloud.status) ? '✓ Sincronizado' : 'Sigue sin sincronizar: ' + (cloud.lastErr || '')); }
+  else { if (cloud.pending?.() && !confirm('Hay ' + cloud.pending() + ' cambios sin enviar. Si actualizas ahora se envían antes de recargar. ¿Seguir?')) return; try { await cloud.retryNow?.(); } catch { } for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); location.reload(); }
+});
+
+/* ===== Barra inferior en el móvil ===== */
+(() => {
+  const nb = document.createElement('nav'); nb.id = 'botnav'; nb.className = 'noprint';
+  nb.innerHTML = '<button data-bn="hoy">🎯<span>Hoy</span></button><button data-bn="listas">☰<span>Listas</span></button><button data-bn="buscar">🔍<span>Buscar</span></button><button data-bn="nuevo">＋<span>Añadir</span></button>';
+  document.body.appendChild(nb);
+  nb.addEventListener('click', e => { const b = e.target.closest('[data-bn]'); if (!b) return; const k = b.dataset.bn;
+    if (k === 'hoy') { ui.view = 'hoy'; ui.sel = null; document.body.classList.remove('side'); render(); }
+    else if (k === 'listas') document.body.classList.toggle('side');
+    else if (k === 'buscar') { document.body.classList.add('side'); document.body.classList.remove('noside'); setTimeout(() => { $('#q')?.focus(); }, 80); }
+    else { const l = L((ui.view || '').replace('list:', '')); if (l && typeof isExp === 'function' && isExp(l)) { document.querySelector('[data-act="expNew"]')?.click(); } else { if (!$('#addIn')) { ui.view = 'myday'; ui.sel = null; render(); } setTimeout(() => $('#addIn')?.focus(), 60); } } });
+})();
+
+/* ===== Autocomprobación: abre /?selftest=1 y comprueba que las vistas principales se dibujan ===== */
+(() => {
+  if (!/[?&]selftest=1/.test(location.search)) return;
+  const run = () => {
+    const res = [], keep = { view: ui.view, sel: ui.sel }, t = (n, f) => { try { const r = f(); res.push([n, r !== false, r === false ? 'falso' : '']); } catch (e) { res.push([n, false, String(e).slice(0, 80)]); } };
+    const views = ['myday', 'important', 'urgent', 'planned', 'week', 'waiting', 'all', 'hoy', 'exec', 'hist', 'gantt', 'dash', 'cal', 'sync'];
+    views.forEach(v => t('vista ' + v, () => { ui.view = v; ui.sel = null; render(); return document.querySelector('#main').innerText.length > 20; }));
+    S.lists.filter(l => typeof isExp === 'function' && isExp(l)).forEach(l => t('lista exp ' + l.name, () => { ui.view = 'list:' + l.id; render(); return !!document.querySelector('.xtb'); }));
+    t('título expediente', () => expTitle({ listId: S.lists[0].id, exp: { ...EXP0, id: 'X', ape: 'a', nom: 'b', asunto: 'c' } }) === 'X · A, b · c');
+    t('csv parse', () => xCsvParse('a;b\r\n"1;2";3\r\n')[1][0] === '1;2');
+    t('sincronización', () => !cloud.on || /^Sincroniz/.test(cloud.status || ''));
+    ui.view = keep.view; ui.sel = keep.sel; render();
+    const bad = res.filter(r => !r[1]), box = document.createElement('pre');
+    box.id = 'selftest'; box.style.cssText = 'position:fixed;inset:20px;z-index:99999;background:#fff;color:#000;padding:16px;overflow:auto;font:13px/1.5 monospace;border:3px solid ' + (bad.length ? '#d32f2f' : '#2e7d32');
+    box.textContent = (bad.length ? 'FALLAN ' + bad.length + ' de ' + res.length : 'TODO OK (' + res.length + ' comprobaciones)') + '\n\n' + res.map(r => (r[1] ? '✔ ' : '✘ ') + r[0] + (r[2] ? ' — ' + r[2] : '')).join('\n');
+    document.body.appendChild(box); window.__selftest = { total: res.length, bad: bad.map(r => r[0] + ' ' + r[2]) };
+  };
+  let n = 0; const iv = setInterval(() => { n++; if ((S.lists.length && (!cloud.on || /^Sincroniz/.test(cloud.status || ''))) || n > 40) { clearInterval(iv); run(); } }, 500);
+})();
