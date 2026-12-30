@@ -85,6 +85,7 @@ function prog(t) {
 }
 const bar = (pct, cls = '') => `<div class="pbar ${cls}"><i style="width:${pct}%"></i></div>`;
 // Duración en días (inicio→fin, ambos incluidos) y día del plazo en que estamos.
+const planD = t => t.due || ((t.reminder || '').length >= 10 ? t.reminder.slice(0, 10) : '');
 const days = t => t.start && t.due && t.start <= t.due ? dayDiff(t.due, t.start) + 1 : 0;
 const dayNow = t => days(t) ? Math.min(days(t), Math.max(0, dayDiff(today(), t.start) + 1)) : 0;
 function canManage(t) { return !cloud.on || !t.coordinator || t.coordinator === cloud.me || L(t.listId)?.owner === cloud.meId; }
@@ -135,7 +136,7 @@ function viewTasks(v) {
   if (v === 'important') return ts.filter(t => t.important);
   if (v === 'urgent') return ts.filter(t => t.urg > 0);
   if (v === 'planned') return ts.filter(t => t.due || (t.reminder || '').length >= 10);
-  if (v === 'week') return ts.filter(t => t.due && dayDiff(t.due, today()) <= 6);
+  if (v === 'week') return ts.filter(t => planD(t) && dayDiff(planD(t), today()) <= 6);
   if (v === 'all') return ts;
   if (v === 'waiting') return ts.filter(t => t.wait && !t.done);
   if (v === 'mine') return ts.filter(t => t.assignees.some(a => a.email === cloud.me));
@@ -354,13 +355,14 @@ function renderMain() {
   let body = '';
   if (v === 'planned') {
     const g = { 'Atrasadas': [], 'Hoy': [], 'Mañana': [], 'Esta semana': [], 'Más adelante': [] }, t0 = today();
-    const pd = t => t.due || (t.reminder || '').slice(0, 10);
+    const pd = planD;
     if (sortKey === 'due') active.sort((a, b) => pd(a).localeCompare(pd(b)) || (a.time || (a.due ? '' : (a.reminder || '').slice(11))).localeCompare(b.time || (b.due ? '' : (b.reminder || '').slice(11))));
     active.forEach(t => { const n = dayDiff(pd(t), t0); (n < 0 ? g['Atrasadas'] : n === 0 ? g['Hoy'] : n === 1 ? g['Mañana'] : n <= 7 ? g['Esta semana'] : g['Más adelante']).push(t); });
     body = Object.entries(g).filter(([, a]) => a.length).map(([k, a]) => `<div class="secH">${k} <span class="ct">${a.length}</span></div>` + a.map(t => row(t)).join('')).join('');
   } else if (v === 'week') {
     const g = {}, t0 = today(), dn = d => new Date(d + 'T00:00').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-    active.forEach(t => { const n = dayDiff(t.due, t0), k = n < 0 ? 'Atrasadas' : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : dn(t.due); (g[k] ||= []).push(t); });
+    if (sortKey === 'due') active.sort((a, b) => planD(a).localeCompare(planD(b)) || (a.time || (a.due ? '' : (a.reminder || '').slice(11))).localeCompare(b.time || (b.due ? '' : (b.reminder || '').slice(11))));
+    active.forEach(t => { const n = dayDiff(planD(t), t0), k = n < 0 ? 'Atrasadas' : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : dn(planD(t)); (g[k] ||= []).push(t); });
     body = Object.entries(g).map(([k, a]) => `<div class="secH">${k} <span class="ct">${a.length}</span></div>` + a.map(t => row(t)).join('')).join('');
   } else if (ph) body = ph.html;
   else if (list && secOk && !ui.noSec) {
