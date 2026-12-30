@@ -741,3 +741,4 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 .xtb tr.task>td{display:table-cell}
 #main{min-width:0}.xwrap{overflow-x:auto;max-width:100%}
 .xf{margin:10px 0 6px;padding:10px 0 4px;border-top:1px solid var(--line)}
+.dsec.xf{padding:12px 14px}

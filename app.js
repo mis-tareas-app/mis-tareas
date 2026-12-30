@@ -422,8 +422,8 @@ function renderDetail() {
   const prog = !gcid() ? 'Configura Google Calendar en Ajustes' : t.gcalId ? 'En Google Calendar ✓' : t.due ? 'Pendiente de sincronizar' : 'Pon una fecha para enviarla a Calendar';
   const rv = t.repeat ? (t.repeat.unit === 'weekdays' ? 'weekdays' : t.repeat.n === 1 ? t.repeat.unit : 'custom') : '';
   d.innerHTML = `<button class="dclose" data-act="closeDet">✕</button><div style="clear:both"></div>
+  ${typeof expForm === 'function' ? expForm(t) : ''}
   <div class="dsec"><div class="dtitle"><button class="chk" data-act="toggleSel" style="${t.done ? 'background:var(--accent);border-color:var(--accent);color:#fff' : ''}">✓</button><textarea rows="1" data-f="title">${esc(t.title)}</textarea><button class="star ${t.important ? 'on' : ''}" data-act="starSel">${t.important ? '★' : '☆'}</button></div>
-    ${typeof expForm === 'function' ? expForm(t) : ''}
     <div id="steps">${t.steps.map(stepRow).join('')}</div>
     <div class="addstep"><input type="text" id="stepIn" placeholder="＋ Añadir paso" autocomplete="off"></div></div>${progBlock(t)}
   <div class="dsec"><div class="drow"><span class="ic">🚨</span><div class="grow urgs">${URGS.map(u => `<button class="dch ${(t.urg || 0) === u[0] ? 'on' : ''}" data-act="urgSet" data-u="${u[0]}" style="--dc:${u[2]}">${u[1]}</button>`).join('')}</div></div></div>
