@@ -94,3 +94,33 @@ document.addEventListener('click', async e => {
   };
   let n = 0; const iv = setInterval(() => { n++; if ((S.lists.length && (!cloud.on || /^Sincroniz/.test(cloud.status || ''))) || n > 40) { clearInterval(iv); run(); } }, 500);
 })();
+
+/* ===== Tamaño de letra (por dispositivo) ===== */
+try { applyFont(); } catch { }
+
+/* ===== Selección múltiple en cualquier lista: mover, completar, cambiar fecha ===== */
+(() => {
+  const bar = document.createElement('div'); bar.id = 'bbar'; bar.className = 'noprint'; bar.hidden = true; document.body.appendChild(bar);
+  let lastView = null;
+  const sel = () => (ui.selIds ||= []);
+  const draw = () => {
+    if (!ui.selMode || !sel().length) { bar.hidden = true; return; }
+    const ls = S.lists.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    bar.innerHTML = `<b>${sel().length} seleccionadas</b><label>Mover a <select id="bmv"><option value="">—</option>${ls.map(l => `<option value="${l.id}">${esc((l.emoji || '') + ' ' + l.name)}</option>`).join('')}</select></label>
+      <label>Fecha <input type="date" id="bdue"></label><button class="pill" data-act="bdone">✓ Completar</button><button class="pill" data-act="bclr">Quitar selección</button>`;
+    bar.hidden = false;
+  };
+  setInterval(() => { if (ui.view !== lastView) { lastView = ui.view; if (ui.selMode) { ui.selMode = false; ui.selIds = []; renderMain(); } } if (!ui.selMode) bar.hidden = true; }, 600);
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-act="selMode"],[data-act="bdone"],[data-act="bclr"]'); if (!b) return;
+    if (b.dataset.act === 'selMode') { ui.selMode = !ui.selMode; ui.selIds = []; renderMain(); draw(); }
+    else if (b.dataset.act === 'bclr') { ui.selIds = []; renderMain(); draw(); }
+    else { const ts = sel().map(T).filter(t => t && !t.done); _quietDone = true; ts.forEach(toggleDone); _quietDone = false; ui.selIds = []; toast('✓ ' + ts.length + ' completadas'); renderMain(); draw(); }
+  });
+  document.addEventListener('change', e => {
+    const t0 = e.target;
+    if (t0.dataset?.bsel) { const a = sel(), i = a.indexOf(t0.dataset.bsel); if (t0.checked && i < 0) a.push(t0.dataset.bsel); else if (!t0.checked && i >= 0) a.splice(i, 1); draw(); }
+    else if (t0.id === 'bmv' && t0.value) { const ts = sel().map(T).filter(Boolean), dest = L(t0.value); if (!dest || !confirm('¿Mover ' + ts.length + ' tareas a «' + dest.name + '»?')) { t0.value = ''; return; } ts.forEach(t => { t.listId = dest.id; }); save(); ui.selIds = []; toast('➜ ' + ts.length + ' tareas movidas a ' + dest.name); renderMain(); renderSide(); draw(); }
+    else if (t0.id === 'bdue' && t0.value) { const ts = sel().map(T).filter(Boolean); ts.forEach(t => { t.due = t0.value; }); save(); ui.selIds = []; toast('📅 Fecha cambiada en ' + ts.length + ' tareas'); renderMain(); draw(); }
+  });
+})();

@@ -220,6 +220,7 @@ function delTask(t) {
 }
 
 /* ===== render ===== */
+function applyFont() { const z = parseFloat(localStorage.getItem('mt_font') || '1') || 1; document.body.style.zoom = z === 1 ? '' : z; }
 function applyTheme() {
   document.documentElement.dataset.theme = S.settings.theme;
   document.documentElement.dataset.style = S.settings.style || '';
@@ -327,7 +328,7 @@ function metaOf(t, showList) {
 function row(t, drag) {
   const showList = !ui.view.startsWith('list:');
   return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}" ${drag ? 'draggable="true"' : 'draggable="true"'}>
-    <button class="chk" data-act="toggle" aria-label="Completar">✓</button>
+    ${ui.selMode ? `<input type="checkbox" class="bsel" data-bsel="${t.id}" ${(ui.selIds || []).includes(t.id) ? 'checked' : ''} aria-label="Seleccionar">` : ''}<button class="chk" data-act="toggle" aria-label="Completar">✓</button>
     <div class="tmain" data-act="open"><div class="ttitle">${esc(t.title)}</div><div class="tmeta">${metaOf(t, showList)}</div>${!t.done ? `<div class="tprog">${bar(prog(t).pct)}<span>${prog(t).pct}%</span></div>` : ''}</div>
     ${t.assignees.length ? `<span class="avs">${t.assignees.slice(0, 3).map(a => avatar(a.email, a.done ? 'ok' : '') ).join('')}${t.assignees.length > 3 ? `<span class="av more">+${t.assignees.length - 3}</span>` : ''}</span>` : ''}
     <button class="star ${t.important ? 'on' : ''}" data-act="star" aria-label="Importante">${t.important ? '★' : '☆'}</button></div>`;
@@ -357,7 +358,7 @@ function renderMain() {
     sort: SORTS.map(s => `<button class="${sortKey === s[0] ? 'on' : ''}" data-act="sort" data-k="${s[0]}">${sortKey === s[0] ? '✓ ' : ''}${s[1]}</button>`).join(''),
     list: `${cloud.on ? '<button data-act="share">👥 Compartir lista</button>' : ''}<button data-act="editList">✎ Editar lista y tema</button><button data-act="dupList">⧉ Duplicar lista</button>${list && typeof faseInfo === 'function' && faseInfo(list) ? '<button data-act="newSuple">📋 Nueva supletoria con este modelo</button>' : ''}<button data-act="clearDone">🧹 Quitar tareas completadas</button>${list && !list.inbox ? `<button class="danger" data-act="delList">${cloud.on && list.owner !== cloud.meId ? '🚪 Salir de la lista' : '🗑 Eliminar lista'}</button>` : ''}`,
   };
-  const tools = `<div class="tools">${list && cloud.on ? `<button data-act="chatOpen" data-l="${list.id}">💬 Chat</button>` : ''}${v === 'myday' ? `<button data-act="sugg">💡 Sugerencias</button>` : ''}${secOk ? `<button data-act="secView">${ui.noSec ? '▤ Por secciones' : '☰ Todas'}</button>` : ''}${phOk ? `<button data-act="phToggle">${ui.noPh ? '▤ Por fases' : '☰ Lista plana'}</button>` : ''}<button data-act="fltToggle" class="${fltN(v) ? 'on' : ''}">⚲ Filtrar${fltN(v) ? ` (${fltN(v)})` : ''}</button><button data-act="menu" data-m="sort">⇅ Ordenar</button>${list ? '<button data-act="menu" data-m="list">⋯</button>' : ''}${ui.menu ? `<div class="menu">${menus[ui.menu]}</div>` : ''}</div>`;
+  const tools = `<div class="tools"><button data-act="selMode">${ui.selMode ? '✕ Salir de selección' : '☑ Seleccionar'}</button>${list && cloud.on ? `<button data-act="chatOpen" data-l="${list.id}">💬 Chat</button>` : ''}${v === 'myday' ? `<button data-act="sugg">💡 Sugerencias</button>` : ''}${secOk ? `<button data-act="secView">${ui.noSec ? '▤ Por secciones' : '☰ Todas'}</button>` : ''}${phOk ? `<button data-act="phToggle">${ui.noPh ? '▤ Por fases' : '☰ Lista plana'}</button>` : ''}<button data-act="fltToggle" class="${fltN(v) ? 'on' : ''}">⚲ Filtrar${fltN(v) ? ` (${fltN(v)})` : ''}</button><button data-act="menu" data-m="sort">⇅ Ordenar</button>${list ? '<button data-act="menu" data-m="list">⋯</button>' : ''}${ui.menu ? `<div class="menu">${menus[ui.menu]}</div>` : ''}</div>`;
   let body = '';
   if (v === 'planned') {
     const g = { 'Atrasadas': [], 'Hoy': [], 'Mañana': [], 'Esta semana': [], 'Más adelante': [] }, t0 = today();
@@ -707,6 +708,7 @@ function openSettings() {
   gStatus(); $('#setDlg').showModal();
 }
 $('#sStyle').onchange = e => { S.settings.style = e.target.value; save(); applyTheme(); };
+$('#sFont').value = localStorage.getItem('mt_font') || '1'; $('#sFont').onchange = e => { localStorage.setItem('mt_font', e.target.value); applyFont(); };
 $('#sTheme').onchange = e => { S.settings.theme = e.target.value; save(); applyTheme(); };
 $('#sClient').onchange = e => { S.settings.clientId = e.target.value.trim(); S.settings.gConnected = false; gTokenClient = null; save(); gStatus(); };
 $('#sCal').onchange = e => { S.settings.calId = e.target.value.trim() || 'primary'; save(); };

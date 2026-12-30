@@ -74,7 +74,7 @@ function expTable(list, active, done) {
     ${(s.sel || []).length ? `<div class="xbulk noprint"><b>${s.sel.length} seleccionados</b>
       <label>Estado <select data-xb="estado"><option value="">—</option>${ESTADOS.map(o => `<option>${o}</option>`).join('')}</select></label>
       <label>Sentido <select data-xb="sentido"><option value="">—</option>${SENTIDOS.map(o => `<option>${o}</option>`).join('')}</select></label>
-      <label>Plazo <input type="date" data-xb="plazo"></label><button class="pill" data-act="xbdone">✓ Completar</button><button class="pill" data-act="xbclr">Quitar selección</button></div>` : ''}
+      <label>Plazo <input type="date" data-xb="plazo"></label><label>Mover a <select data-xb="__move"><option value="">—</option>${S.lists.filter(isExp).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></label><button class="pill" data-act="xbdone">✓ Completar</button><button class="pill" data-act="xbclr">Quitar selección</button></div>` : ''}
     <div class="tw xwrap"><table class="xtb"><thead><tr><th class="xc"><input type="checkbox" id="xselall" aria-label="Seleccionar todos"></th><th></th>${cols.map(th).join('')}</tr></thead><tbody>${A.map(tr).join('')}${D.length ? `<tr class="xsep"><td colspan="${cols.length + 2}">Completados (${D.length})</td></tr>${D.map(tr).join('')}` : ''}</tbody></table></div>`;
 }
 function xRerender(focusId) { renderMain(); if (focusId) { const e = document.getElementById(focusId); if (e) { e.focus(); const l = e.value.length; try { e.setSelectionRange(l, l); } catch { } } } }
@@ -88,12 +88,14 @@ document.addEventListener('change', e => {
   else if (t0.dataset?.xcol) { const h = xHidden().filter(k => k !== t0.dataset.xcol); if (!t0.checked) h.push(t0.dataset.xcol); localStorage.setItem('mt_xhide', JSON.stringify(h)); renderMain(); const d = document.querySelector('.xcol'); if (d) d.open = true; }
   else if (t0.dataset?.xsel) { const a = xs().sel; const i = a.indexOf(t0.dataset.xsel); if (t0.checked && i < 0) a.push(t0.dataset.xsel); else if (!t0.checked && i >= 0) a.splice(i, 1); xRerender(); }
   else if (t0.id === 'xselall') { xs().sel = t0.checked ? [...document.querySelectorAll('.xtb tr.task')].map(r => r.dataset.id) : []; xRerender(); }
+  else if (t0.dataset?.xb === '__move') { if (!t0.value) return; const ts = xs().sel.map(T).filter(Boolean), d = L(t0.value); ts.forEach(t => { t.listId = d.id; }); xs().sel = []; save(); toast('➜ ' + ts.length + ' movidos a ' + d.name); xRerender(); renderSide(); }
   else if (t0.dataset?.xb) { if (!t0.value) return; const ts = xs().sel.map(T).filter(Boolean); ts.forEach(t => expSet(t, t0.dataset.xb, t0.value)); save(); toast('✓ ' + ts.length + ' expedientes actualizados'); xRerender(); }
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
   const a = b.dataset.act;
+  if (a === 'expNew' && matchMedia('(max-width:700px)').matches) return xQuick(b.dataset.l);
   if (a === 'expNew') {
     const t = baseTask({ listId: b.dataset.l, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
     S.tasks.push(t); save(); ui.sel = t.id; render(); setTimeout(() => document.querySelector('#detail [data-f="x_id"]')?.focus(), 50);
@@ -191,4 +193,20 @@ function listPlazoDot(l) {
   if (!l || !isExp(l)) return ''; const t0 = today();
   const ds = S.tasks.filter(t => t.listId === l.id && !t.done && t.exp?.plazo).map(t => dayDiff(t.exp.plazo, t0)); if (!ds.length) return '';
   const m = Math.min(...ds); return m < 0 ? '<i class="pdot over" title="Hay plazos vencidos">●</i>' : m <= 7 ? '<i class="pdot soon" title="Plazo en 7 días o menos">●</i>' : '';
+}
+
+/* ---- alta rápida de expediente (móvil): solo lo imprescindible ---- */
+function xQuick(listId) {
+  document.getElementById('xquick')?.remove();
+  const d = document.createElement('div'); d.id = 'xquick';
+  d.innerHTML = `<form><h3>Nuevo expediente</h3><label>Apellidos<input name="ape" autocomplete="off"></label><label>Nombre<input name="nom" autocomplete="off"></label><label>Nº recurso<input name="nrec" autocomplete="off"></label><label>Plazo límite<input name="plazo" type="date"></label>
+    <div class="row"><button type="button" class="pill" data-q="x">Cancelar</button><button class="pill" style="background:var(--accent,#2564cf);color:#fff">Crear</button></div></form>`;
+  document.body.appendChild(d);
+  d.addEventListener('click', e => { if (e.target === d || e.target.dataset.q === 'x') d.remove(); });
+  d.querySelector('form').addEventListener('submit', e => {
+    e.preventDefault(); const f = e.target, t = baseTask({ listId, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
+    ['ape', 'nom', 'nrec', 'plazo'].forEach(k => { if (f[k].value.trim()) t.exp[k] = f[k].value.trim(); }); t.title = expTitle(t);
+    S.tasks.push(t); save(); d.remove(); ui.sel = t.id; render(); toast('✓ Expediente creado');
+  });
+  setTimeout(() => d.querySelector('[name=ape]').focus(), 50);
 }
