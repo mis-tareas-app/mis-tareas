@@ -74,7 +74,7 @@ const WIDGETS = {
     const c = { done: 0, doing: 0, todo: 0, late: 0, wait: 0 }; ts.forEach(t => c[statusOf(t)]++);
     const hoy = ts.filter(t => !t.done && t.due === today()).length, pct = ts.length ? Math.round(ts.reduce((a, t) => a + prog(t).pct, 0) / ts.length) : 0, tm = ts.reduce((a, t) => a + days(t), 0);
     const k = (v, l, cls = '') => `<div class="kpi ${cls}"><b>${v}</b><span>${l}</span></div>`;
-    return `<section class="dcard wide"><div class="kpis">${k(ts.length, 'Tareas')}${k(c.done, 'Completadas', 'ok')}${k(c.doing + c.todo + c.wait, 'Pendientes')}${k(c.wait, 'En espera')}${k(c.late, 'Atrasadas', c.late ? 'bad' : '')}${k(hoy, 'Vencen hoy')}${k(dd(tm), 'Días planificados')}</div><div class="gp"><span>Progreso global</span><b>${pct}%</b></div>${bar(pct, 'big')}</section>`;
+    return `<section class="dcard wide dhero"><div class="kpis">${k(ts.length, 'Tareas')}${k(c.done, 'Completadas', 'ok')}${k(c.doing + c.todo + c.wait, 'Pendientes')}${k(c.wait, 'En espera')}${k(c.late, 'Atrasadas', c.late ? 'bad' : '')}${k(hoy, 'Vencen hoy')}${k(dd(tm), 'Días planificados')}</div><div class="gp"><span>Progreso global</span><b>${pct}%</b></div>${bar(pct, 'big')}</section>`;
   },
   state(ts) {
     const c = { done: 0, doing: 0, todo: 0, late: 0, wait: 0 }; ts.forEach(t => c[statusOf(t)]++);
