@@ -70,3 +70,16 @@ grant execute on function public.backup_tareas(date, uuid) to authenticated;
 
 -- Historial: guardar quién hizo cada cambio (correo).
 alter table public.task_log add column if not exists by_email text default (auth.jwt() ->> 'email');
+
+-- Resumen diario por correo: plazos de expedientes que vencen en 7 días o ya vencidos.
+create or replace function public.resumen_plazos(p_clave text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if p_clave is distinct from 'PON_AQUI_LA_CLAVE' then raise exception 'no autorizado'; end if;
+  return (select coalesce(jsonb_agg(jsonb_build_object('t', x.titulo, 'l', x.list_id, 'p', x.p, 'e', x.est) order by x.p), '[]'::jsonb)
+    from (select t.data->>'title' titulo, t.list_id, t.data->'exp'->>'plazo' p, t.data->'exp'->>'estado' est,
+            case when t.data->'exp'->>'plazo' ~ '^\d{4}-\d\d-\d\d$' then (t.data->'exp'->>'plazo')::date - (now() at time zone 'Atlantic/Canary')::date end d
+          from tasks t where not coalesce((t.data->>'done')::boolean, false)) x
+    where x.d is not null and x.d <= 7);
+end $$;
+grant execute on function public.resumen_plazos(text) to anon;

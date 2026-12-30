@@ -71,6 +71,7 @@
       ...to.map(e => ({ to_email: e, from_email: cloud.me, type: ty, task_id: tk, text: `${nm} ${t ? 'comentó en' : 'escribió en'} «${tt}»: ${cut}` })),
       ...mn.map(e => ({ to_email: e, from_email: cloud.me, type: ty, task_id: tk, text: `${nm} te mencionó en «${tt}»: ${cut}` }))]);
     if (error) console.warn('chat notify', error);
+    else if (mn.length && typeof sendMail === 'function') sendMail(mn.join(','), `${nm} te mencionó en «${tt}»`, `Hola,\n\n${nm} te ha mencionado en «${tt}»${t ? ' (' + l.name + ')' : ''}:\n\n${body.length > 400 ? body.slice(0, 400) + '…' : body}\n\nÁbrelo en Mis Tareas: https://mis-tareas-app.github.io/mis-tareas/\n`);
   }
 
   document.addEventListener('click', async e => {
