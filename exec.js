@@ -5,7 +5,7 @@ const exName = e => { const c = [...(S.settings.equipo || []), ...(typeof gcon !
 const exPct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function exData(noFase) {
   const c = exCfg(), t0 = today(), t7 = addDays(t0, 7);
-  const lists = S.lists.filter(l => (!c.dir || (l.dir || '') === (c.dir === '__none' ? '' : c.dir)) && (c.urg === '' || (l.urg || 0) === +c.urg) && (noFase || c.fase === '' || faseInfo(l)?.fase === +c.fase));
+  const gs = groups().find(g => /^suples?$/i.test(g.name.trim())), lists = S.lists.filter(l => (gs ? lgOf(l.id) === gs.id : !!faseInfo(l)) && (!c.dir || (l.dir || '') === (c.dir === '__none' ? '' : c.dir)) && (c.urg === '' || (l.urg || 0) === +c.urg) && (noFase || c.fase === '' || faseInfo(l)?.fase === +c.fase));
   const ids = new Set(lists.map(l => l.id)), ts = S.tasks.filter(t => ids.has(t.listId)), pend = ts.filter(t => !t.done);
   const su = lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f);
   const suT = ts.filter(t => su.some(x => x.l.id === t.listId) && codeOf(t));
@@ -68,7 +68,7 @@ function renderExec(m) {
   const topP = [...pers.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8), maxP = Math.max(1, ...topP.map(x => x[1]));
   const carga = topP.length ? topP.map(([e, n]) => `<div class="exrow"><div class="exlb"><span>${esc(exName(e))}</span></div>${exBar(n / maxP * 100, 'var(--viz-s1)', 10)}<div class="exv">${n}</div></div>`).join('') : '<p class="hint">Aún no hay tareas pendientes asignadas.</p>';
 
-  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🏛 Dashboard ejecutivo<span class="sub">${d.lists.length} listas · ${d.ts.length} tareas</span></h1><div class="tools"><button data-act="exPrint">🖨 PDF</button></div></div>
+  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🏛 Dashboard ejecutivo<span class="sub">Grupo SUPLES · ${d.lists.length} listas · ${d.ts.length} tareas</span></h1><div class="tools"><button data-act="exPrint">🖨 PDF</button></div></div>
   <div class="scroll exdash" id="scroll">
     <div class="exhero"><div class="exti"><h2>Resumen de situación</h2><span>${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
       <div class="exks">${exKpi(d.su.length, 'Listas de suples', `${pub} con resolución publicada`)}${exKpi(avance + '%', 'Avance global', `${d.suDone} de ${d.suTot} pasos`)}${exKpi(d.pend.length, 'Tareas pendientes', `${d.wait.length} en espera`)}${exKpi(d.late.length, 'Atrasadas', d.late.length ? 'requieren atención' : 'todo al día', d.late.length ? 'bad' : 'ok')}${exKpi(d.week.length, 'Vencen en 7 días', 'próxima semana')}</div></div>
