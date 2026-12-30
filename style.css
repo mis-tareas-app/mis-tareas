@@ -742,3 +742,6 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 #main{min-width:0}.xwrap{overflow-x:auto;max-width:100%}
 .xf{margin:10px 0 6px;padding:10px 0 4px;border-top:1px solid var(--line)}
 .dsec.xf{padding:12px 14px}
+
+.exfl{display:flex;gap:6px;flex-wrap:nowrap;align-items:flex-start}.exfl>span{flex:none;padding-top:5px}.exfc{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+@media (max-width:700px){.exfl{flex-wrap:wrap}.exfl>span{padding-top:0}}

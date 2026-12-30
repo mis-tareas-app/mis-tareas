@@ -25,9 +25,9 @@ function renderExec(m) {
   const chipD = (v, txt, col) => `<button class="dch ${c.dir === v ? 'on' : ''}" data-act="exf" data-k="dir" data-v="${esc(v)}" style="--dc:${col}">${esc(txt)}</button>`;
   const chipU = (v, txt, col) => `<button class="dch ${String(c.urg) === String(v) ? 'on' : ''}" data-act="exf" data-k="urg" data-v="${v}" style="--dc:${col}">${esc(txt)}</button>`;
   const chipF = (v, txt, col) => `<button class="dch ${String(c.fase) === v ? 'on' : ''}" data-act="exf" data-k="fase" data-v="${v}" style="--dc:${col}">${esc(txt)}</button>`;
-  const filtros = `<div class="exfl"><span>Dirección</span>${chipD('', 'Todas', '#64748b')}${DIRS.map((x, i) => chipD(x, DIRSHORT[i], DIRCOL[i])).join('')}${chipD('__none', 'Sin dirección', '#94a3b8')}</div>
-    <div class="exfl"><span>Fase</span>${chipF('', 'Todas', '#64748b')}${FASES.map((f, i) => chipF(String(i), (i + 1) + ' · ' + f[0].replace(/^(Pendiente de|Resolución de)\s*/, '').slice(0, 26), f[2])).join('')}</div>
-    <div class="exfl"><span>Urgencia</span>${chipU('', 'Todas', '#64748b')}${URGS.map(u => chipU(u[0], u[1], u[2])).join('')}</div>`;
+  const filtros = `<div class="exfl"><span>Dirección</span><div class="exfc">${chipD('', 'Todas', '#64748b')}${DIRS.map((x, i) => chipD(x, DIRSHORT[i], DIRCOL[i])).join('')}${chipD('__none', 'Sin dirección', '#94a3b8')}</div></div>
+    <div class="exfl"><span>Fase</span><div class="exfc">${chipF('', 'Todas', '#64748b')}${FASES.map((f, i) => chipF(String(i), (i + 1) + ' · ' + f[0].replace(/^(Pendiente de|Resolución de)\s*/, '').slice(0, 26), f[2])).join('')}</div></div>
+    <div class="exfl"><span>Urgencia</span><div class="exfc">${chipU('', 'Todas', '#64748b')}${URGS.map(u => chipU(u[0], u[1], u[2])).join('')}</div></div>`;
 
   // Pipeline de fases (nº de listas por fase)
   const maxF = Math.max(1, ...FASES.map((_, i) => dB.su.filter(x => x.f.fase === i).length));
