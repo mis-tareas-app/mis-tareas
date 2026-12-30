@@ -181,6 +181,11 @@
     cloud.notifs.forEach(n => { n.read = true; }); cloud.unread = 0; renderSide();
     const { error } = await sb.from('notifications').update({ read: true }).in('id', ids); if (error) console.warn(error);
   };
+  cloud.markOne = async id => {
+    const n = cloud.notifs.find(x => String(x.id) === String(id)); if (!n || n.read) return;
+    n.read = true; cloud.unread = cloud.notifs.filter(x => !x.read).length; renderSide();
+    const { error } = await sb.from('notifications').update({ read: true }).eq('id', n.id); if (error) console.warn(error);
+  };
   /* Aviso a las demás personas de la lista de cualquier cambio que hago en una tarea compartida.
      Como mucho un aviso por tarea cada 2 minutos, para no llenar la campana mientras se escribe. */
   const lastNote = {};
