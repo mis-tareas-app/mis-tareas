@@ -1,6 +1,6 @@
 'use strict';
 /* ===== Listas de expedientes (grupo con exp:true): ID, apellidos, nombre, actuación, entrada, salida, observaciones ===== */
-const isExp = l => !!l && !!groups().find(g => g.id === lgOf(l.id))?.exp;
+const isExp = l => { const g = l && groups().find(g => g.id === lgOf(l.id)); return !!g && (!!g.exp || /^escr\/recla/i.test(g.name.trim())); };
 const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', proc: '', tipo: '', asunto: '' });
 // campos por lista: RECLAMACIONES lleva procedimiento/tipo/asunto; el resto, actuación
 const XF_ACT = [['id', 'ID'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['act', 'Actuación']];
