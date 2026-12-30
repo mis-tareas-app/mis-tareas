@@ -299,7 +299,7 @@ document.addEventListener('input', e => {
 function metaOf(t, showList) {
   const m = [], over = t.due && !t.done && (t.due < today());
   if (showList && L(t.listId)?.prio) m.push(prioChip(L(t.listId).prio));
-  if (showList) { m.push(`${esc(L(t.listId)?.emoji || '')} ${esc(L(t.listId)?.name || '')}`); if (L(t.listId)?.dir) m.push(dirChip(L(t.listId).dir)); }
+  if (showList) { m.push(`<span class="lchip" style="--lc:${esc(L(t.listId)?.color || '#888')}">${esc(L(t.listId)?.emoji || '')} ${esc(L(t.listId)?.name || '')}</span>`); if (L(t.listId)?.dir) m.push(dirChip(L(t.listId).dir)); }
   if (t.urg > 0) m.push(urgChip(t));
   if (t.myDay === today() && ui.view !== 'myday') m.push('☀️ Mi día');
   if (t.steps.length) m.push(`${t.steps.filter(s => s.done).length} de ${t.steps.length}`);
