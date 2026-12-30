@@ -745,3 +745,5 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 
 .exfl{display:flex;gap:6px;flex-wrap:nowrap;align-items:flex-start}.exfl>span{flex:none;padding-top:5px}.exfc{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
 @media (max-width:700px){.exfl{flex-wrap:wrap}.exfl>span{padding-top:0}}
+
+.xtb td.soon{color:#e65100;font-weight:600}.xtb td.over{color:#d32f2f;font-weight:600}.xl select{font:inherit;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;width:100%;box-sizing:border-box;min-width:0}

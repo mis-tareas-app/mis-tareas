@@ -85,7 +85,7 @@ function prog(t) {
 }
 const bar = (pct, cls = '') => `<div class="pbar ${cls}"><i style="width:${pct}%"></i></div>`;
 // Duración en días (inicio→fin, ambos incluidos) y día del plazo en que estamos.
-const planD = t => t.due || ((t.reminder || '').length >= 10 ? t.reminder.slice(0, 10) : '');
+const planD = t => t.due || (t.done ? '' : t.exp?.plazo) || ((t.reminder || '').length >= 10 ? t.reminder.slice(0, 10) : '');
 const days = t => t.start && t.due && t.start <= t.due ? dayDiff(t.due, t.start) + 1 : 0;
 const dayNow = t => days(t) ? Math.min(days(t), Math.max(0, dayDiff(today(), t.start) + 1)) : 0;
 function canManage(t) { return !cloud.on || !t.coordinator || t.coordinator === cloud.me || L(t.listId)?.owner === cloud.meId; }
