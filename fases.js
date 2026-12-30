@@ -27,12 +27,15 @@ const byDir = (a, b) => { const f = x => { const i = DIRS.indexOf(x.l.dir || '')
 function renderFases(m) {
   m.dataset.bg = 'none'; m.style.background = '';
   const items = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f).sort(byDir);
+  // Comentarios (📝) de las tareas pendientes de la lista: primero el de la tarea que toca, luego los demás (máx. 3).
+  const cmts = (l, f) => S.tasks.filter(t => t.listId === l.id && t.cmt && !t.done).sort((a, b) => (b === f.next) - (a === f.next)).slice(0, 3).map(t => ({ cmt: t.cmt, title: t.title, code: t === f.next ? '' : (codeOf(t) ? codeOf(t).L + (codeOf(t).n ? '.' + codeOf(t).n : '') : '') }));
   const card = ({ l, f }) => {
     const d = f.last ? dayDiff(today(), ymd(new Date(f.last))) : null;
     return `<div class="fcard hasdir" style="--dc:${dirCol(l.dir) || '#64b5f6'}" ${l.dir ? `title="${esc(l.dir)}"` : ''} draggable="true" data-fl="${l.id}" data-act="faseOpen">
       <div class="fn">${esc(l.emoji || '')} ${esc(l.name)}</div>
       <div class="fx" title="${esc(f.next?.title || '')}">${f.next ? '▸ ' + esc(f.next.title) : '✓ Todo hecho'}</div>
       ${f.next?.wait ? `<div class="waitc">⏸ Espera: ${esc(f.next.wait)}</div>` : ''}
+      ${cmts(l, f).map(c => `<div class="waitc cmtc" title="${esc(c.title)}">📝 ${c.code ? '<b>' + esc(c.code) + '</b> ' : ''}${esc(c.cmt)}</div>`).join('')}
       <div class="tprog">${bar(f.pct)}<span>${f.done}/${f.total}</span></div>
       <div class="fm">${d !== null ? `último paso hace ${d} d` : 'sin empezar'}${f.manual ? ` · 📌 a mano <button class="x" data-act="faseAuto" title="Volver a automático (según las tareas)">↺</button>` : ''}${f.manual && f.auto !== f.fase ? ` <span class="over" title="Según las tareas iría en: ${esc(FASES[f.auto][0])}">≠ tareas</span>` : ''}</div></div>`;
   };
