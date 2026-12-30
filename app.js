@@ -135,7 +135,7 @@ function viewTasks(v) {
   if (v === 'myday') return ts.filter(t => t.myDay === today());
   if (v === 'important') return ts.filter(t => t.important);
   if (v === 'urgent') return ts.filter(t => t.urg > 0);
-  if (v === 'planned') return ts.filter(t => t.due || (t.reminder || '').length >= 10);
+  if (v === 'planned') return ts.filter(t => planD(t));
   if (v === 'week') return ts.filter(t => planD(t) && dayDiff(planD(t), today()) <= 6);
   if (v === 'all') return ts;
   if (v === 'waiting') return ts.filter(t => t.wait && !t.done);
