@@ -1,13 +1,13 @@
 'use strict';
 /* ===== Listas de expedientes (grupo ESCR/RECLA/REC): ficha, tabla con orden/filtros/columnas, edición en la tabla, exportar, duplicar ===== */
 const isExp = l => { const g = l && groups().find(g => g.id === lgOf(l.id)); return !!g && (!!g.exp || /^escr\/recla/i.test(g.name.trim())); };
-const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', nrec: '', proc: '', tipo: '', asunto: '', organo: '', estado: '', notif: '', plazo: '', sentido: '', abogado: '', cuantia: '', vista: '', recpos: '', carpeta: '' });
+const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', nrec: '', proc: '', tipo: '', asunto: '', organo: '', estado: '', notif: '', plazo: '', sentido: '', actserv: '', vista: '', recpos: '', carpeta: '' });
 const ESTADOS = ['Recibido', 'Alegaciones', 'Expediente remitido', 'Vista o juicio', 'Sentencia', 'Ejecución', 'Archivado'];
 const SENTIDOS = ['Estimado', 'Desestimado', 'Estimado parcialmente', 'Inadmitido', 'Desistido'];
 // [clave, etiqueta, tipo, opciones]
 const XF = [['id', 'ID'], ['nrec', 'Nº recurso'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['proc', 'Procedimiento'], ['tipo', 'Tipo'], ['asunto', 'Asunto'],
   ['organo', 'Órgano'], ['estado', 'Estado del procedimiento', 'sel', ESTADOS], ['notif', 'Fecha de notificación', 'date'], ['plazo', 'Plazo límite', 'date'], ['sentido', 'Sentido de la resolución', 'sel', SENTIDOS],
-  ['abogado', 'Abogado / letrado'], ['cuantia', 'Cuantía'], ['vista', 'Fecha de vista o señalamiento', 'date'], ['recpos', 'Recurso posible'], ['carpeta', 'Carpeta de documentos (enlace)']];
+  ['actserv', 'Actuación del servicio'], ['vista', 'Fecha de vista o señalamiento', 'date'], ['recpos', 'Recurso posible'], ['carpeta', 'Carpeta de documentos (enlace)']];
 const XT = ['proc', 'tipo', 'asunto'];
 const expFields = () => XF;
 const expOf = t => t.exp || EXP0;
@@ -24,7 +24,7 @@ function expForm(t) {
   const x = expOf(t), sug = k => [...new Set(expTasks().filter(y => y.exp && y.exp[k]).map(y => y.exp[k]))].sort();
   const f = ([k, lb, ty, op]) => { if (ty === 'sel') return `<label class="xl">${lb}<select data-f="x_${k}"><option value=""></option>${op.map(o => `<option ${x[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
     if (ty === 'date') return `<label class="xl">${lb}<input type="date" data-f="x_${k}" value="${esc(x[k] || '')}"></label>`;
-    const dl = ['proc', 'tipo', 'organo', 'abogado', 'recpos'].includes(k); return `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${dl ? `list="xs_${k}" autocomplete="off"` : ''}></label>${dl ? `<datalist id="xs_${k}">${sug(k).map(a => `<option value="${esc(a)}">`).join('')}</datalist>` : ''}`; };
+    const dl = ['proc', 'tipo', 'organo', 'actserv', 'recpos'].includes(k); return `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${dl ? `list="xs_${k}" autocomplete="off"` : ''}></label>${dl ? `<datalist id="xs_${k}">${sug(k).map(a => `<option value="${esc(a)}">`).join('')}</datalist>` : ''}`; };
   return `<div class="dsec xf"><div class="xfh">📁 Expediente</div><div class="xgrid">
     ${XF.map(f).join('')}
     <label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>
@@ -37,7 +37,7 @@ function expForm(t) {
 /* ---- tabla ---- */
 const xs = () => (ui.xs ||= { sort: '', dir: 1, q: '', estado: '', sentido: '', all: false, sel: [] });
 const xHidden = () => { try { return JSON.parse(localStorage.getItem('mt_xhide') || '[]'); } catch { return []; } };
-const XSHORT = { estado: 'Estado', sentido: 'Sentido', notif: 'Notificación', vista: 'Vista', carpeta: 'Carpeta', abogado: 'Abogado' };
+const XSHORT = { estado: 'Estado', sentido: 'Sentido', notif: 'Notificación', vista: 'Vista', carpeta: 'Carpeta', actserv: 'Act. servicio' };
 const xCols = all => [...(all ? [['_l', 'Lista']] : []), ...XF.map(f => [f[0], XSHORT[f[0]] || f[1], f[2], f[3]]), ['start', 'Entrada', 'date'], ['due', 'Salida', 'date'], ['note', 'Observaciones']];
 const xVal = (t, k) => k === '_l' ? (L(t.listId)?.name || '') : k === 'start' ? t.start || '' : k === 'due' ? t.due || '' : k === 'note' ? t.note || '' : expOf(t)[k] || '';
 function xRows(list, active, done) {
