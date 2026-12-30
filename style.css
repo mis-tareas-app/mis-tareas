@@ -790,6 +790,7 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
   .xtb tr.task>td[data-k=ape]{font-weight:700;font-size:15px}.xtb tr.task>td[data-k=nom]{margin-top:-3px}
   .xtb .xsep{display:block;margin-top:14px}.xtb .xsep td{display:block}
   .xtb td.xin select,.xtb td.xin input{max-width:none;border-color:var(--line);background:var(--bg)}
+  .xtb tr.task>td[data-k]:empty{display:none!important}
   .xbar{gap:8px}.xbar input[type=search]{min-width:0;flex:1 1 100%}
 }
 .xlg{display:grid;grid-template-columns:86px 1fr auto;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);font-size:13.5px;align-items:baseline}.xlg b{color:var(--mut);font-weight:600}.xlg .ico{background:none;border:0;color:var(--mut);cursor:pointer}
