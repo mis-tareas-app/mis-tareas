@@ -40,7 +40,7 @@ function renderExec(m) {
   const porDir = [...DIRS, ''].map((x, i) => {
     const ls = d.lists.filter(l => (l.dir || '') === x); if (!ls.length) return '';
     const ids = new Set(ls.map(l => l.id)), tt = d.ts.filter(t => ids.has(t.listId)), dn = tt.filter(t => t.done).length, lt = tt.filter(t => !t.done && t.due && t.due < t0).length, col = x ? dirCol(x) : '#94a3b8';
-    return `<div class="exrow" title="${esc(x || 'Sin dirección')}"><div class="exlb"><i class="exdot" style="background:${col}"></i><span>${esc(x ? dirShort(x) : 'Sin dirección')}</span></div>${exBar(exPct(dn, tt.length), col, 10)}<div class="exv">${exPct(dn, tt.length)}%<small>${ls.length} listas${lt ? ` · <u>${lt} atras.</u>` : ''}</small></div></div>`;
+    return `<div class="exrow" title="${esc(x || 'Sin dirección: ' + ls.map(l => l.name).join(', '))}"><div class="exlb"><i class="exdot" style="background:${col}"></i><span>${esc(x ? dirShort(x) : 'Sin dirección')}</span></div>${exBar(exPct(dn, tt.length), col, 10)}<div class="exv">${exPct(dn, tt.length)}%<small>${ls.length} listas${lt ? ` · <u>${lt} atras.</u>` : ''}</small></div></div>${x ? '' : `<p class="exnd">${ls.map(l => esc((l.emoji || '') + ' ' + l.name)).join(' · ')}</p>`}`;
   }).join('') || '<p class="hint">Sin datos con estos filtros.</p>';
 
   // Urgencia

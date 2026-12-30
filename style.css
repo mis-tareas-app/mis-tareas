@@ -669,3 +669,4 @@ a.cchip.gev.lt{color:#1f1f1f}a.cchip.gev small{color:inherit;opacity:.85}
 .exrow.clk{cursor:pointer;border-radius:8px;padding:5px 6px;margin:0 -6px}.exrow.clk:hover{background:var(--hover)}.exrow.clk.sel{background:color-mix(in srgb,var(--accent,#2564cf) 14%,transparent);outline:1.5px solid var(--accent,#2564cf)}
 .exfh{display:flex;align-items:center;gap:10px;margin:18px 0 6px;font-size:14.5px}.exfh:first-of-type{margin-top:0}.exfh em{font-style:normal;color:var(--mut);font-size:12.5px}
 .ubadge{font-size:10.5px;font-weight:650;padding:1px 6px;border-radius:99px;margin-left:4px;color:#fff;background:var(--c);white-space:nowrap;flex:none}
+.exnd{margin:0 0 4px 18px;font-size:12px;color:var(--mut);line-height:1.4}
