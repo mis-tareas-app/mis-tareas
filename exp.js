@@ -1,14 +1,14 @@
 'use strict';
 /* ===== Listas de expedientes (grupo con exp:true): ID, apellidos, nombre, actuación, entrada, salida, observaciones ===== */
 const isExp = l => { const g = l && groups().find(g => g.id === lgOf(l.id)); return !!g && (!!g.exp || /^escr\/recla/i.test(g.name.trim())); };
-const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', proc: '', tipo: '', asunto: '' });
-const XF = [['id', 'ID'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['proc', 'Procedimiento'], ['tipo', 'Tipo'], ['asunto', 'Asunto']];
+const EXP0 = Object.freeze({ id: '', ape: '', nom: '', act: '', nrec: '', proc: '', tipo: '', asunto: '' });
+const XF = [['id', 'ID'], ['nrec', 'Nº recurso'], ['ape', 'Apellidos'], ['nom', 'Nombre'], ['proc', 'Procedimiento'], ['tipo', 'Tipo'], ['asunto', 'Asunto']];
 const expFields = () => XF;
 const expOf = t => t.exp || EXP0;
 function expTitle(t) {
   const x = expOf(t), nm = [(x.ape || '').trim().toUpperCase(), (x.nom || '').trim()].filter(Boolean).join(', ');
-  const rest = expFields(L(t.listId)).filter(f => !['id', 'ape', 'nom'].includes(f[0])).map(f => (x[f[0]] || '').trim());
-  return [(x.id || '').trim(), nm, ...rest].filter(Boolean).join(' · ') || 'Nuevo expediente';
+  const rest = expFields(L(t.listId)).filter(f => !['id', 'nrec', 'ape', 'nom'].includes(f[0])).map(f => (x[f[0]] || '').trim());
+  return [(x.id || '').trim(), (x.nrec || '').trim(), nm, ...rest].filter(Boolean).join(' · ') || 'Nuevo expediente';
 }
 function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTitle(t); }
 function expForm(t) {
