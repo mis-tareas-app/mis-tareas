@@ -747,3 +747,15 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 @media (max-width:700px){.exfl{flex-wrap:wrap}.exfl>span{padding-top:0}}
 
 .xtb td.soon{color:#e65100;font-weight:600}.xtb td.over{color:#d32f2f;font-weight:600}.xl select{font:inherit;font-size:13.5px;text-transform:none;letter-spacing:0;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;width:100%;box-sizing:border-box;min-width:0}
+/* Expedientes: barra de herramientas, cabeceras ordenables, edición en tabla */
+.xbar{flex-wrap:wrap;row-gap:8px}.xbar input[type=search]{font:inherit;font-size:13.5px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);min-width:210px}
+.xbar label{font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:5px}.xbar select{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+.xcol{position:relative}.xcol>summary{list-style:none;cursor:pointer}.xcol>summary::-webkit-details-marker{display:none}
+.xcol>div{position:absolute;z-index:20;top:34px;left:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:grid;gap:6px;min-width:210px;max-height:320px;overflow:auto}
+.xcol>div label{color:var(--fg);font-size:13px}
+.xtb th.xs{cursor:pointer;user-select:none}.xtb th.xs:hover{color:var(--fg)}.xtb th.xs.on{color:var(--fg)}
+.xtb td.xin select,.xtb td.xin input{font:inherit;font-size:12.5px;border:1px solid transparent;background:transparent;color:inherit;border-radius:8px;padding:3px 4px;max-width:150px}
+.xtb td.xin select:hover,.xtb td.xin input:hover,.xtb td.xin select:focus,.xtb td.xin input:focus{border-color:var(--line);background:var(--bg)}
+.xtb td.xin.over input{color:#d32f2f;font-weight:600}.xtb td.xin.soon input{color:#e65100;font-weight:600}
+.xacts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.xacts a.pill{text-decoration:none}
+@media print{.xwrap{overflow:visible!important}.xtb{min-width:0!important;font-size:10px}.xtb td,.xtb th{white-space:normal!important;padding:3px 4px}.xtb td.xin select,.xtb td.xin input{border:0;appearance:none;-webkit-appearance:none;padding:0}.xtb td.xc,.xtb th:first-child{display:none}}
