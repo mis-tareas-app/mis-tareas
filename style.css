@@ -720,3 +720,7 @@ details.exfd>summary:hover{background:var(--hover)}details.exfd[open]{padding-bo
 @media (max-width:700px){.hrow{grid-template-columns:1fr auto}.hwhen{grid-column:1/-1}.gwrap{--glw:130px}}
 .gdone{position:absolute;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:2px;background:var(--viz-done,#2e9e57);opacity:.85;cursor:pointer}.gdone:hover{transform:scale(1.4);z-index:2}
 .dash .dgrid{grid-auto-flow:dense}
+/* menciones */
+.chat{position:relative}.mpop{position:absolute;left:0;right:70px;bottom:52px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.16);padding:4px;z-index:30;max-height:220px;overflow:auto}
+.mpi{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13.5px}.mpi small{color:var(--mut);margin-left:auto}.mpi.on,.mpi:hover{background:var(--sel)}
+.mtn{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);border-radius:6px;padding:0 4px;font-weight:600}

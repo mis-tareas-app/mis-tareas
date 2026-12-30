@@ -308,6 +308,7 @@ function metaOf(t, showList) {
   if (t.steps.length) m.push(`${t.steps.filter(s => s.done).length} de ${t.steps.length}`);
   t.tags.forEach(g => m.push(`<span class="tg" style="--tc:${tagColor(g)}">${esc(g)}</span>`));
   if (t.cmt) m.push(`<span class="waitc cmtc" title="Comentario">📝 ${esc(t.cmt)}</span>`);
+  if (window.chatCount?.(t.id)) m.push(`<span class="waitc" title="Comentarios de la conversación">💬 ${chatCount(t.id)}</span>`);
   if (t.wait && !t.done) m.push(`<span class="waitc">⏸ Espera: ${esc(t.wait)}${t.waitSince ? ` · ${dayDiff(today(), t.waitSince)} d` : ''}</span>`);
   if (t.start && !t.due) m.push(`▶ desde ${fmtDate(t.start)}`);
   if (t.due) m.push(`<span class="${over ? 'over' : ''}">📅 ${days(t) ? fmtDate(t.start) + ' → ' : ''}${fmtDate(t.due)}${t.time ? ' ' + t.time : ''}${days(t) ? ` (${days(t)} d)` : ''}</span>`);
