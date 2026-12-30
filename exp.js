@@ -150,7 +150,7 @@ document.addEventListener('change', async e => {
   const list = L((ui.view || '').replace('list:', '')); if (!list || !isExp(list)) return;
   const rows = xCsvParse(await e.target.files[0].text()); e.target.value = '';
   if (rows.length < 2) return toast('El archivo no tiene filas.');
-  const map = {}; xCols(false).forEach(c => { map[xNorm(c[1])] = c[0]; }); Object.assign(map, { 'n recurso': 'nrec', 'no recurso': 'nrec', 'plazo limite': 'plazo', 'fecha de notificacion': 'notif', 'fecha de vista': 'vista', 'cuantia': 'cuantia', 'estado del procedimiento': 'estado', 'sentido de la resolucion': 'sentido', 'abogado letrado': 'abogado', 'fecha de entrada': 'start', 'fecha de salida': 'due', 'observaciones': 'note' });
+  const map = {}; xCols(false).forEach(c => { map[xNorm(c[1])] = c[0]; }); Object.assign(map, { 'n recurso': 'nrec', 'no recurso': 'nrec', 'plazo limite': 'plazo', 'fecha de notificacion': 'notif', 'fecha de vista': 'vista', 'actuacion del servicio': 'actserv', 'estado del procedimiento': 'estado', 'sentido de la resolucion': 'sentido', 'fecha de entrada': 'start', 'fecha de salida': 'due', 'observaciones': 'note' });
   const keys = rows[0].map(h => map[xNorm(h)] || ''), ok = keys.filter(Boolean);
   if (!ok.length) return toast('No reconozco las columnas. Usa la cabecera que sale al exportar a Excel.');
   const body = rows.slice(1);
