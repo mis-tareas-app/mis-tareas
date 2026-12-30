@@ -1,10 +1,10 @@
 'use strict';
 /* ===== Dashboard ejecutivo ===== */
-const exCfg = () => (ui.ex ||= { dir: '', urg: '' });
+const exCfg = () => (ui.ex ||= { dir: '', urg: '', fase: '' });
 const exPct = (a, b) => b ? Math.round(a / b * 100) : 0;
-function exData() {
+function exData(noFase) {
   const c = exCfg(), t0 = today(), t7 = addDays(t0, 7);
-  const lists = S.lists.filter(l => (!c.dir || (l.dir || '') === (c.dir === '__none' ? '' : c.dir)) && (c.urg === '' || (l.urg || 0) === +c.urg));
+  const lists = S.lists.filter(l => (!c.dir || (l.dir || '') === (c.dir === '__none' ? '' : c.dir)) && (c.urg === '' || (l.urg || 0) === +c.urg) && (noFase || c.fase === '' || faseInfo(l)?.fase === +c.fase));
   const ids = new Set(lists.map(l => l.id)), ts = S.tasks.filter(t => ids.has(t.listId)), pend = ts.filter(t => !t.done);
   const su = lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f);
   const suT = ts.filter(t => su.some(x => x.l.id === t.listId) && codeOf(t));
@@ -19,18 +19,20 @@ const exCard = (title, sub, body, cls = '') => `<section class="excard ${cls}"><
 
 function renderExec(m) {
   m.dataset.bg = 'none'; m.style.background = '';
-  const d = exData(), c = exCfg(), t0 = today();
+  const d = exData(), dB = exData(true), c = exCfg(), t0 = today();
   const avance = exPct(d.suDone, d.suTot), pub = d.su.filter(x => x.f.fase === FASES.length - 1).length;
   const chipD = (v, txt, col) => `<button class="dch ${c.dir === v ? 'on' : ''}" data-act="exf" data-k="dir" data-v="${esc(v)}" style="--dc:${col}">${esc(txt)}</button>`;
   const chipU = (v, txt, col) => `<button class="dch ${String(c.urg) === String(v) ? 'on' : ''}" data-act="exf" data-k="urg" data-v="${v}" style="--dc:${col}">${esc(txt)}</button>`;
+  const chipF = (v, txt, col) => `<button class="dch ${String(c.fase) === v ? 'on' : ''}" data-act="exf" data-k="fase" data-v="${v}" style="--dc:${col}">${esc(txt)}</button>`;
   const filtros = `<div class="exfl"><span>Dirección</span>${chipD('', 'Todas', '#64748b')}${DIRS.map((x, i) => chipD(x, DIRSHORT[i], DIRCOL[i])).join('')}${chipD('__none', 'Sin dirección', '#94a3b8')}</div>
+    <div class="exfl"><span>Fase</span>${chipF('', 'Todas', '#64748b')}${FASES.map((f, i) => chipF(String(i), (i + 1) + ' · ' + f[0].replace(/^(Pendiente de|Resolución de)\s*/, '').slice(0, 26), f[2])).join('')}</div>
     <div class="exfl"><span>Urgencia</span>${chipU('', 'Todas', '#64748b')}${URGS.map(u => chipU(u[0], u[1], u[2])).join('')}</div>`;
 
   // Pipeline de fases (nº de listas por fase)
-  const maxF = Math.max(1, ...FASES.map((_, i) => d.su.filter(x => x.f.fase === i).length));
+  const maxF = Math.max(1, ...FASES.map((_, i) => dB.su.filter(x => x.f.fase === i).length));
   const pipeline = FASES.map((f, i) => {
-    const xs = d.su.filter(x => x.f.fase === i), pc = exPct(xs.reduce((a, x) => a + x.f.done, 0), xs.reduce((a, x) => a + x.f.total, 0));
-    return `<div class="exrow" title="${esc(f[0])}: ${xs.length} listas · ${pc}% de sus tareas hechas"><div class="exlb"><b style="background:${f[2]};color:${f[3]}">${i + 1}</b><span>${esc(f[0])}</span></div>${exBar(xs.length / maxF * 100, f[2], 10)}<div class="exv">${xs.length}</div></div>`;
+    const xs = dB.su.filter(x => x.f.fase === i), pc = exPct(xs.reduce((a, x) => a + x.f.done, 0), xs.reduce((a, x) => a + x.f.total, 0));
+    return `<div class="exrow clk ${c.fase === String(i) ? 'sel' : ''}" data-act="exf" data-k="fase" data-v="${i}" title="${esc(f[0])}: ${xs.length} listas · ${pc}% de sus tareas hechas"><div class="exlb"><b style="background:${f[2]};color:${f[3]}">${i + 1}</b><span>${esc(f[0])}</span></div>${exBar(xs.length / maxF * 100, f[2], 10)}<div class="exv">${xs.length}</div></div>`;
   }).join('');
 
   // Por dirección
@@ -52,7 +54,13 @@ function renderExec(m) {
   // Requiere atención: listas de suples con más urgencia y más tiempo sin avanzar
   const aten = d.su.filter(x => x.f.next).map(x => ({ ...x, dias: x.f.last ? dayDiff(t0, ymd(new Date(x.f.last))) : 999, u: x.l.urg || 0, cm: S.tasks.find(t => t.listId === x.l.id && t.cmt && !t.done)?.cmt || '' }))
     .sort((a, b) => b.u - a.u || b.dias - a.dias).slice(0, 12);
-  const tabla = aten.length ? `<div class="tw"><table class="extb"><thead><tr><th>Lista</th><th>Dirección</th><th>Fase</th><th>Siguiente paso</th><th>Sin avance</th><th>Avance</th></tr></thead><tbody>${aten.map(x => `<tr data-act="exOpen" data-l="${x.l.id}"><td><span class="lchip" style="--lc:${esc(x.l.color || '#888')}">${esc(x.l.emoji || '')} ${esc(x.l.name)}</span>${x.u ? ` <span class="exu" style="--c:${URGS[x.u][2]}">🚨 ${URGS[x.u][1]}</span>` : ''}</td><td>${x.l.dir ? dirChip(x.l.dir) : '–'}</td><td><span class="exph" style="--c:${FASES[x.f.fase][2]}">${x.f.fase + 1}</span></td><td>${esc(x.f.next.title.replace(/^\s*[A-K]\s*\.\s*\d*\s*\.?\s*-\s*/, ''))}${x.f.next.wait ? ` <span class="waitc">⏸ ${esc(x.f.next.wait)}</span>` : ''}${x.cm ? ` <span class="waitc cmtc">📝 ${esc(x.cm)}</span>` : ''}</td><td class="${x.dias > 14 && x.dias < 999 ? 'over' : ''}">${x.dias === 999 ? '—' : x.dias + ' d'}</td><td class="pc">${exBar(x.f.pct, 'var(--accent)', 6)}<span>${x.f.pct}%</span></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">No hay listas de suples con pasos pendientes con estos filtros.</p>';
+  const exTr = x => `<tr data-act="exOpen" data-l="${x.l.id}"><td><span class="lchip" style="--lc:${esc(x.l.color || '#888')}">${esc(x.l.emoji || '')} ${esc(x.l.name)}</span>${x.u ? ` <span class="exu" style="--c:${URGS[x.u][2]}">🚨 ${URGS[x.u][1]}</span>` : ''}</td><td>${x.l.dir ? dirChip(x.l.dir) : '–'}</td><td><span class="exph" style="--c:${FASES[x.f.fase][2]}">${x.f.fase + 1}</span></td><td>${x.f.next ? esc(x.f.next.title.replace(/^\s*[A-K]\s*\.\s*\d*\s*\.?\s*-\s*/, '')) : '<i>Completada</i>'}${x.f.next?.wait ? ` <span class="waitc">⏸ ${esc(x.f.next.wait)}</span>` : ''}${x.cm ? ` <span class="waitc cmtc">📝 ${esc(x.cm)}</span>` : ''}</td><td class="${x.dias > 14 && x.dias < 999 ? 'over' : ''}">${x.dias === 999 ? '—' : x.dias + ' d'}</td><td class="pc">${exBar(x.f.pct, 'var(--accent)', 6)}<span>${x.f.pct}%</span></td></tr>`;
+  const exTb = rows => `<div class="tw"><table class="extb"><thead><tr><th>Lista</th><th>Dirección</th><th>Fase</th><th>Siguiente paso</th><th>Sin avance</th><th>Avance</th></tr></thead><tbody>${rows.map(exTr).join('')}</tbody></table></div>`;
+  const tabla = aten.length ? exTb(aten) : '<p class="hint">No hay listas de suples con pasos pendientes con estos filtros.</p>';
+  const decor = x => ({ ...x, dias: x.f.last ? dayDiff(t0, ymd(new Date(x.f.last))) : 999, u: x.l.urg || 0, cm: S.tasks.find(t => t.listId === x.l.id && t.cmt && !t.done)?.cmt || '' });
+  const porFase = FASES.map((f, i) => ({ f, i, xs: d.su.filter(x => x.f.fase === i).map(decor).sort((a, b) => b.dias - a.dias) })).filter(g => g.xs.length)
+    .map(g => `<h4 class="exfh"><span class="exph" style="--c:${g.f[2]}">${g.i + 1}</span>${esc(g.f[0])} <em>${g.xs.length} listas</em></h4>${exTb(g.xs)}`).join('') || '<p class="hint">No hay listas en esta fase con estos filtros.</p>';
+  const cardFase = exCard(c.fase === '' ? 'Listas por fase' : 'Listas en la fase ' + (+c.fase + 1), c.fase === '' ? 'todas las listas de suples, agrupadas por fase' : 'pulsa una fila para abrir la lista', porFase, 'span3');
 
   // Carga por persona
   const pers = new Map(); d.pend.forEach(t => t.assignees.forEach(a => pers.set(a.email, (pers.get(a.email) || 0) + 1)));
@@ -69,7 +77,8 @@ function renderExec(m) {
       ${exCard('Avance por dirección', '% de tareas hechas', porDir)}
       ${exCard('Urgencia de las listas', 'nº de listas', urg)}
       ${exCard('Próximos vencimientos', '14 días', venc, 'span2')}
-      ${exCard('Requiere atención', 'más urgentes y más tiempo sin avanzar', tabla, 'span3')}
+      ${cardFase}
+      ${c.fase === '' ? exCard('Requiere atención', 'más urgentes y más tiempo sin avanzar', tabla, 'span3') : ''}
       ${cloud.on ? exCard('Carga por persona', 'tareas pendientes', carga) : ''}
     </div></div>`;
 }
