@@ -68,3 +68,14 @@ document.addEventListener('click', e => {
     });
   }
 });
+/* Añadir tarea desde fuera (atajo del iPhone): https://…/mis-tareas/?add=Título[&nota=…] la crea en la bandeja de entrada */
+(() => {
+  const q = new URLSearchParams(location.search), add = (q.get('add') || '').trim(); if (!add) return;
+  const nota = q.get('nota') || '', key = 'mt_qa_' + add + nota; history.replaceState(null, '', location.pathname);
+  if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1');
+  let n = 0; const iv = setInterval(() => {
+    n++; const ok = S.lists.length && (!cloud.on || /Sincronizado/.test(cloud.status || ''));
+    if (!ok && n < 60) return; clearInterval(iv); if (!S.lists.length) return;
+    const t = baseTask({ title: add.slice(0, 300), note: nota.slice(0, 5000) }); S.tasks.push(t); save(); ui.view = 'list:' + t.listId; ui.sel = t.id; render(); toast('✓ Tarea añadida: ' + t.title);
+  }, 500);
+})();
