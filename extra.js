@@ -65,7 +65,9 @@ $('#gCals').onchange = () => {
 const IOS_SHORTCUT = 'Mis Tareas';
 function iosLine(t) {
   const when = t.reminder ? t.reminder.replace('T', ' ') : t.due ? `${t.due} ${t.time || '09:00'}` : '';
-  return `${t.title.replace(/[|\r\n]+/g, ' / ')}|${when}`;
+  const l = L(t.listId), u = (t.urg || l?.urg || 0), clean = x => String(x || '').replace(/[|\r\n]+/g, ' / ').trim();
+  const extra = [l && !l.inbox ? l.name.replace(/^[^\p{L}\p{N}]+/u, '') : '', l?.dir ? dirShort(l.dir) : '', t.coordinator ? 'Coord: ' + nameOf(t.coordinator) : '', t.wait ? 'En espera de ' + t.wait : '', t.cmt ? '📝 ' + t.cmt : ''].map(clean).filter(Boolean);
+  return `${u > 1 ? (u > 2 ? '🔴 ' : '🟠 ') : ''}${clean(t.title)}${extra.length ? ' · ' + extra.join(' · ') : ''}|${when}`;
 }
 function iosSend(all) {
   const ts = S.tasks.filter(t => !t.done && (t.due || t.reminder) && (all || !t.iosSent));
