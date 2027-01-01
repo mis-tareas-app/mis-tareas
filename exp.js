@@ -15,7 +15,7 @@ function expTitle(t) {
   const x = expOf(t), nm = [(x.ape || '').trim().toUpperCase(), (x.nom || '').trim()].filter(Boolean).join(', ');
   return [(x.id || '').trim(), (x.nrec || '').trim(), nm, ...XT.map(k => (x[k] || '').trim())].filter(Boolean).join(' · ') || 'Nuevo expediente';
 }
-function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTitle(t); if (k === 'estado') xCloseWarn(t); }
+function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTitle(t); if (k === 'estado') xCloseWarn(t); if (k === 'proxima') t.exp.proxAt = today(); if (k === 'id' || k === 'nrec') { clearTimeout(expSet.tm); expSet.tm = setTimeout(() => xDupWarn(t, k), 1200); } }
 function xCloseWarn(t) {
   const x = t.exp || {}; if (!['Sentencia', 'Archivado'].includes(x.estado)) return;
   const f = [!x.sentido && 'Sentido de la resolución', !x.actserv && 'Actuación del servicio'].filter(Boolean);
@@ -30,14 +30,22 @@ function expForm(t) {
   const f = ([k, lb, ty, op]) => { if (ty === 'sel') return `<label class="xl">${lb}<select data-f="x_${k}"><option value=""></option>${op.map(o => `<option ${x[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
     if (ty === 'date') return `<label class="xl">${lb}<input type="date" data-f="x_${k}" value="${esc(x[k] || '')}"></label>`;
     const dl = ['proc', 'tipo', 'organo', 'actserv'].includes(k); return `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${dl ? `list="xs_${k}" autocomplete="off"` : ''}></label>${dl ? `<datalist id="xs_${k}">${sug(k).map(a => `<option value="${esc(a)}">`).join('')}</datalist>` : ''}`; };
-  return `<div class="dsec xf"><div class="xfh">📁 Expediente</div><div class="xgrid">
-    ${XF.map(f).join('')}
-    <label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>
-    <label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>
-    <label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
-    ${xTimeline(t)}${xLog(t)}${xLinked(t)}
+  const fx = Object.fromEntries(XF.map(a => [a[0], a]));
+  const fld = k => k === '@start' ? `<label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>` : k === '@due' ? `<label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>` : f(fx[k]);
+  const G = [['ident', '🪪 Identificación', ['id', 'nrec', 'ape', 'nom']], ['proc', '⚖️ Procedimiento', ['proc', 'tipo', 'asunto', 'organo', 'estado']], ['fech', '📅 Plazos y fechas', ['notif', 'plazo', 'vista', '@start', '@due', 'proxima']], ['res', '📌 Resolución y seguimiento', ['sentido', 'actserv', 'carpeta']]];
+  const shut = xShut();
+  const sec = ([id, lb, ks]) => `<details class="xsec" data-sec="${id}" ${shut.includes(id) ? '' : 'open'}><summary>${lb}</summary><div class="xgrid">${ks.map(fld).join('')}</div></details>`;
+  return `<div class="dsec xf"><div class="xfh">📁 Expediente</div>
+    ${G.map(sec).join('')}
+    <div class="xgrid"><label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
+    ${xTimeline(t)}${xLog(t)}${xLinked(t)}${xHist(t)}
     <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button></div></div>`;
 }
+const xShut = () => { try { return JSON.parse(localStorage.getItem('mt_xsec') || '[]'); } catch { return []; } };
+document.addEventListener('toggle', e => {
+  const d = e.target; if (!d.classList?.contains('xsec')) return;
+  const a = xShut().filter(k => k !== d.dataset.sec); if (!d.open) a.push(d.dataset.sec); localStorage.setItem('mt_xsec', JSON.stringify(a));
+}, true);
 
 /* ---- tabla ---- */
 const xs = () => (ui.xs ||= { sort: '', dir: 1, q: '', estado: '', sentido: '', all: false, sel: [] });
@@ -74,7 +82,7 @@ function expTable(list, active, done) {
     <label>Vista <select id="xview"><option value="">—</option><optgroup label="Predefinidas"><option value="pre:p7" ${s.view === 'pre:p7' ? 'selected' : ''}>Plazo en 7 días o vencido</option><option value="pre:noest" ${s.view === 'pre:noest' ? 'selected' : ''}>Sin estado</option><option value="pre:sent" ${s.view === 'pre:sent' ? 'selected' : ''}>Pendientes de sentencia</option></optgroup>${xViews().length ? `<optgroup label="Mis vistas">${xViews().map((v, i) => `<option value="usr:${i}" ${s.view === 'usr:' + i ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</optgroup>` : ''}</select></label><button class="pill" data-act="xvsave" title="Guardar los filtros actuales">＋ Guardar vista</button>${(s.view || '').startsWith('usr:') ? '<button class="pill" data-act="xvdel">Borrar vista</button>' : ''}
     <label class="xchk"><input type="checkbox" id="xall" ${s.all ? 'checked' : ''}> Todo el grupo</label>
     <details class="xcol"><summary class="pill">Columnas</summary><div>${allc.map(c => `<label><input type="checkbox" data-xcol="${c[0]}" ${hid.includes(c[0]) ? '' : 'checked'}> ${c[1]}</label>`).join('')}</div></details>
-    <button class="pill" data-act="xcsv" title="Se abre en Excel">⇩ Excel</button><button class="pill" data-act="ximp" title="Importar un CSV (Excel guardado como CSV)">⇧ Importar</button><input type="file" id="ximpf" accept=".csv,text/csv" hidden><button class="pill" data-act="xprint">🖨 PDF / imprimir</button>${xEmpty().length ? `<button class="pill" data-act="xempty" title="Expedientes sin ningún dato">🧹 Vacíos (${xEmpty().length})</button>` : ''}
+    <button class="pill" data-act="xcsv" title="Se abre en Excel">⇩ Excel</button><button class="pill" data-act="ximp" title="Importar un CSV (Excel guardado como CSV)">⇧ Importar</button><input type="file" id="ximpf" accept=".csv,text/csv" hidden><button class="pill" data-act="xprint">🖨 PDF / imprimir</button><button class="pill" data-act="xics" title="Plazos y vistas para importar en Google Calendar">📅 Calendario</button><button class="pill" data-act="xinf" title="Informe imprimible">📊 Informe</button><button class="pill" data-act="xinfmail" title="Enviar el informe a tu correo">✉ Informe</button>${xEmpty().length ? `<button class="pill" data-act="xempty" title="Expedientes sin ningún dato">🧹 Vacíos (${xEmpty().length})</button>` : ''}
     <span class="hint">${A.length} abiertos · ${D.length} cerrados${s.all ? ' del grupo' : ''}</span></div>
     ${(s.sel || []).length ? `<div class="xbulk noprint"><b>${s.sel.length} seleccionados</b>
       <label>Estado <select data-xb="estado"><option value="">—</option>${ESTADOS.map(o => `<option>${o}</option>`).join('')}</select></label>
@@ -98,7 +106,7 @@ document.addEventListener('change', e => {
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
+  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'expNew' && matchMedia('(max-width:700px)').matches) return xQuick(b.dataset.l);
   if (a === 'expNew') {
@@ -123,6 +131,10 @@ document.addEventListener('click', e => {
   else if (a === 'xbclr') { xs().sel = []; renderMain(); }
   else if (a === 'xbdone') { const ts = xs().sel.map(T).filter(t => t && !t.done); ts.forEach(toggleDone); xs().sel = []; toast('✓ ' + ts.length + ' completados'); renderMain(); }
   else if (a === 'expFicha') xFicha(T(b.dataset.id));
+  else if (a === 'xics') xIcs();
+  else if (a === 'xinf') xInforme(false);
+  else if (a === 'xinfmail') xInforme(true);
+  else if (a === 'xhist') xHistLoad(b.dataset.id);
   else if (a === 'xempty') {
     const v = xEmpty(); if (!v.length) return;
     if (confirm('Hay ' + v.length + ' expedientes sin ningún dato (sin ID, apellidos, notas, actuaciones ni pasos). ¿Moverlos a la papelera?\n\nSe pueden recuperar durante 30 días.')) { v.forEach(delTask); toast('🧹 ' + v.length + ' a la papelera'); }
@@ -166,7 +178,7 @@ document.addEventListener('change', async e => {
   const keys = rows[0].map(h => map[xNorm(h)] || ''), ok = keys.filter(Boolean);
   if (!ok.length) return toast('No reconozco las columnas. Usa la cabecera que sale al exportar a Excel.');
   const body = rows.slice(1);
-  if (!confirm(`Importar ${body.length} expedientes en «${list.name}»?\nColumnas reconocidas: ${ok.length} de ${keys.length}.\nLos datos se guardarán en la nube como el resto de tareas.`)) return;
+  if (!confirm(`Importar ${body.length} expedientes en «${list.name}»?\nColumnas reconocidas: ${ok.length} de ${keys.length}.\n${xImpDup(body, keys)}Los datos se guardarán en la nube como el resto de tareas.`)) return;
   body.forEach(r => { const t = baseTask({ listId: list.id, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
     keys.forEach((k, i) => { const v = (r[i] || '').trim(); if (!k || !v) return; if (k === 'start' || k === 'due') t[k] = xDate(v) || t[k]; else if (k === 'note') t.note = v; else if (['notif', 'plazo', 'vista'].includes(k)) t.exp[k] = xDate(v); else if (k !== 'completado' && k !== '_l') t.exp[k] = v; });
     t.title = expTitle(t); S.tasks.push(t); });
@@ -216,7 +228,7 @@ function xQuick(listId) {
   d.querySelector('form').addEventListener('submit', e => {
     e.preventDefault(); const f = e.target, t = baseTask({ listId, title: 'Nuevo expediente', start: today() }); t.exp = { ...EXP0 };
     ['ape', 'nom', 'nrec', 'plazo'].forEach(k => { if (f[k].value.trim()) t.exp[k] = f[k].value.trim(); }); t.title = expTitle(t);
-    S.tasks.push(t); save(); d.remove(); ui.sel = t.id; render(); toast('✓ Expediente creado');
+    S.tasks.push(t); save(); d.remove(); ui.sel = t.id; render(); toast('✓ Expediente creado'); xDupWarn(t, 'nrec');
   });
   setTimeout(() => d.querySelector('[name=ape]').focus(), 50);
 }
@@ -238,4 +250,64 @@ function xFicha(t) {
 ${(t.note || '').trim() ? `<h2>Observaciones</h2><pre>${esc(t.note)}</pre>` : ''}
 ${log.length ? `<h2>Actuaciones</h2><table>${log.map(l => `<tr><td>${esc(dt(l.d))}</td><td>${esc(l.t)}</td></tr>`).join('')}</table>` : ''}`);
   w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 300);
+}
+
+/* ---- avisos de duplicado (mismo ID o Nº recurso) ---- */
+const xN = v => String(v || '').trim().toLowerCase();
+function xDupWarn(t, k) {
+  const v = xN(t.exp?.[k]); if (!v || !T(t.id)) return;
+  const g = lgOf(t.listId), o = S.tasks.filter(y => y.id !== t.id && y.exp && L(y.listId) && lgOf(y.listId) === g && xN(y.exp[k]) === v);
+  if (o.length) toast('⚠ ' + (k === 'id' ? 'ID' : 'Nº recurso') + ' «' + t.exp[k] + '» ya existe en ' + o.length + ' expediente' + (o.length > 1 ? 's' : '') + ': ' + o.slice(0, 2).map(y => y.title.slice(0, 40)).join(' | '));
+}
+function xImpDup(body, keys) {
+  const ix = keys.indexOf('id'), ir = keys.indexOf('nrec'); if (ix < 0 && ir < 0) return '';
+  const ex = expTasks(), has = (k, v) => v && ex.some(y => xN(y.exp?.[k]) === xN(v));
+  let n = 0; body.forEach(r => { if ((ix >= 0 && has('id', r[ix])) || (ir >= 0 && has('nrec', r[ir]))) n++; });
+  return n ? `⚠ ${n} filas tienen un ID o Nº recurso que ya existe.\n` : '';
+}
+
+/* ---- historial de cambios de un expediente (desde el registro de la nube) ---- */
+const xHist = t => cloud.on ? `<div class="xtl"><div class="xfh">🕘 Cambios <button class="pill" data-act="xhist" data-id="${t.id}">Ver quién cambió qué</button></div><div id="xh_${t.id}"></div></div>` : '';
+async function xHistLoad(id) {
+  const box = document.getElementById('xh_' + id); if (!box) return; box.innerHTML = '<p class="hint">Cargando…</p>';
+  const { data, error } = await cloud.sb.from('task_log').select('at,op,by_user,by_email,old_data,new_data').eq('task_id', id).order('at', { ascending: false }).limit(40);
+  if (error) { box.innerHTML = '<p class="hint">No se pudo cargar.</p>'; return; }
+  const lab = Object.fromEntries(XF.map(f => [f[0], f[1]])), dt = v => /^\d{4}-\d\d-\d\d$/.test(v) ? fmtDate(v) : String(v || '—').slice(0, 40);
+  const rows = data.map(r => {
+    const o = r.old_data || {}, n = r.new_data; if (!n) return ['Borrado', []];
+    const ch = []; XF.forEach(([k]) => { const a = (o.exp || {})[k] || '', b = (n.exp || {})[k] || ''; if (r.old_data && a !== b) ch.push(`${esc(lab[k])}: ${esc(dt(a))} → ${esc(dt(b))}`); });
+    if (r.old_data && !!o.done !== !!n.done) ch.push(n.done ? 'Completado' : 'Reabierto');
+    if (r.old_data && (o.note || '') !== (n.note || '')) ch.push('Observaciones');
+    if (r.old_data && JSON.stringify((o.exp || {}).log || []) !== JSON.stringify((n.exp || {}).log || [])) ch.push('Actuaciones');
+    return [r.old_data ? '' : 'Creado', ch, r];
+  }).map((x, i) => [x[0], x[1], data[i]]).filter(x => x[0] || x[1].length);
+  box.innerHTML = rows.length ? rows.map(([tag, ch, r]) => `<div class="xpl" style="grid-template-columns:120px 90px 1fr"><b>${new Date(r.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b><span>${r.by_user && r.by_user === cloud.meId ? 'tú' : r.by_email ? esc(nameOf(r.by_email)) : '—'}</span><em>${tag ? esc(tag) : ch.join(' · ')}</em></div>`).join('') : '<p class="hint">Sin cambios registrados en los campos del expediente (el registro guarda 45 días).</p>';
+}
+
+/* ---- calendario (.ics) con plazos y vistas de los expedientes abiertos ---- */
+function xIcs() {
+  const pad = d => d.replace(/-/g, ''), nx = d => pad(addDays(d, 1)), esc2 = v => String(v).replace(/[\\;,]/g, m => '\\' + m).replace(/\r?\n/g, '\\n');
+  const ev = []; expTasks().filter(t => !t.done).forEach(t => [['plazo', 'Plazo'], ['vista', 'Vista']].forEach(([k, n]) => { const d = t.exp?.[k]; if (d) ev.push(['BEGIN:VEVENT', 'UID:exp-' + t.id + '-' + k + '@mistareas', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''), 'DTSTART;VALUE=DATE:' + pad(d), 'DTEND;VALUE=DATE:' + nx(d), 'SUMMARY:' + esc2(n + ': ' + t.title), k === 'plazo' ? 'BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Plazo\r\nTRIGGER:-P2D\r\nEND:VALARM' : '', 'END:VEVENT'].filter(Boolean).join('\r\n')); }));
+  if (!ev.length) return toast('No hay plazos ni vistas en expedientes abiertos');
+  const blob = new Blob(['BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Mis Tareas//ES\r\n' + ev.join('\r\n') + '\r\nEND:VCALENDAR'], { type: 'text/calendar;charset=utf-8' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'expedientes-plazos.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('📅 ' + ev.length + ' eventos: abre el archivo o impórtalo en Google Calendar');
+}
+
+/* ---- informe de expedientes (imprimible o por correo a uno mismo) ---- */
+function xInformeDatos() {
+  const ts = expTasks().filter(t => !t.done), t0 = today(), cnt = {};
+  ts.forEach(t => { const e = t.exp?.estado || 'Sin estado'; cnt[e] = (cnt[e] || 0) + 1; });
+  const pl = ts.filter(t => t.exp?.plazo && dayDiff(t.exp.plazo, t0) <= 7).sort((a, b) => a.exp.plazo.localeCompare(b.exp.plazo));
+  const st = ts.filter(t => t.exp?.proxima && t.exp.proxAt && dayDiff(t0, t.exp.proxAt) > 15);
+  const sin = ts.filter(t => !t.exp?.estado);
+  return { n: ts.length, cnt, pl, st, sin, t0 };
+}
+function xInforme(mail) {
+  const d = xInformeDatos(), dl = t => { const n = dayDiff(t.exp.plazo, d.t0); return (n < 0 ? 'vencido hace ' + -n + ' d' : n === 0 ? 'hoy' : 'en ' + n + ' d') + ' (' + fmtDate(t.exp.plazo) + ')'; };
+  const L1 = [`Informe de expedientes — ${fmtDate(d.t0)}`, `Abiertos: ${d.n}`, '', 'Por estado:', ...Object.entries(d.cnt).map(([k, v]) => `  ${k}: ${v}`), '', `Plazos vencidos o en 7 días (${d.pl.length}):`, ...d.pl.map(t => `  ${dl(t)} · ${t.title}`),
+    '', `Próxima acción sin actualizar hace más de 15 días (${d.st.length}):`, ...d.st.map(t => `  ${t.exp.proxima} · ${t.title}`), '', `Sin estado (${d.sin.length}):`, ...d.sin.slice(0, 30).map(t => `  ${t.title}`)];
+  if (mail) { if (!cloud.me) return toast('Necesitas iniciar sesión'); return sendMail(cloud.me, 'Informe de expedientes · ' + fmtDate(d.t0), L1.join('\n')); }
+  const w = window.open('', '_blank'); if (!w) return toast('El navegador bloqueó la ventana: permite ventanas emergentes');
+  w.document.write('<!doctype html><meta charset="utf-8"><title>Informe de expedientes</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:18mm;color:#111}pre{white-space:pre-wrap;font:inherit}</style><pre>' + esc(L1.join('\n')) + '</pre>'); w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 300);
 }

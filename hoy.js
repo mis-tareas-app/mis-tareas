@@ -14,7 +14,7 @@ function renderHoy(m) {
   const card = (ti, sub, body, cls = '') => `<section class="excard ${cls}"><header><h3>${ti}</h3>${sub ? `<span>${sub}</span>` : ''}</header>${body || '<p class="hint">Nada pendiente 🎉</p>'}</section>`;
   m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🎯 Hoy<span class="sub">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h1></div>
   <div class="scroll exdash" id="scroll"><div class="exgrid">
-    ${card('🧭 Próximas acciones de expedientes', '', nxt.map(t => `<div class="xpl" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}"><b>${t.exp.plazo ? dl(t.exp.plazo) : '·'}</b><span>${esc(L(t.listId)?.name || '')}</span><em>${esc(t.exp.proxima)} — ${esc(t.title)}</em></div>`).join(''), 'span3')}
+    ${card('🧭 Próximas acciones de expedientes', '', nxt.map(t => `<div class="xpl" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}"><b>${t.exp.plazo ? dl(t.exp.plazo) : '·'}</b><span>${esc(L(t.listId)?.name || '')}</span><em>${esc(t.exp.proxima)}${t.exp.proxAt && dayDiff(t0, t.exp.proxAt) > 15 ? ` <span class="waitc">sin actualizar hace ${dayDiff(t0, t.exp.proxAt)} d</span>` : ''} — ${esc(t.title)}</em></div>`).join(''), 'span3')}
     ${card('⚖️ Plazos de expedientes', 'vencidos y próximos 7 días', exps.map(t => row(t, dl(t.exp.plazo), dayDiff(t.exp.plazo, t0) < 0 ? 'over' : 'soon').replace('</em>', (t.exp.proxima ? ' → ' + esc(t.exp.proxima) : '') + '</em>')).join(''), 'span3')}
     ${card('📌 Vencen hoy o atrasadas', open.length ? due.length + ' tareas' : '', due.slice(0, 25).map(t => row(t, dl(t.due), t.due < t0 ? 'over' : 'soon')).join('') + (due.length > 25 ? `<p class="hint">y ${due.length - 25} más (vista Planificado)</p>` : ''), 'span3')}
     ${card('⏰ Recordatorios de hoy', '', rem.map(t => row(t, (t.reminder || '').slice(11) || 'Hoy')).join(''), 'span3')}
@@ -134,7 +134,9 @@ function renderTrash(m) {
   m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🗑 Papelera</h1></div>
   <div class="scroll exdash" id="scroll"><section class="excard span3"><header><h3>Tareas eliminadas</h3><span>${a.length} · se guardan 30 días en este dispositivo</span></header>
   ${a.map(x => `<div class="xpl" style="grid-template-columns:130px 1fr auto"><b>${new Date(x.at).toLocaleDateString('es-ES')}</b><em>${esc(x.t.title || '(sin título)')} <span>${esc(L(x.t.listId)?.name || 'lista eliminada')}</span></em>${L(x.t.listId) ? `<button class="pill" data-act="trashRestore" data-at="${x.at}">↶ Recuperar</button>` : ''}</div>`).join('') || '<p class="hint">La papelera está vacía.</p>'}
-  ${a.length ? '<div class="xacts"><button class="pill" data-act="trashEmpty">Vaciar papelera</button></div>' : ''}</section></div>`;
+  ${a.length ? '<div class="xacts"><button class="pill" data-act="trashEmpty">Vaciar papelera</button></div>' : ''}</section>
+  <section class="excard span3"><header><h3>Borradas desde cualquier dispositivo</h3><span>registro de la nube, 30 días</span></header>${trashCloudHtml(a)}</section></div>`;
+  if (ui.trashCloud === undefined) trashCloudLoad();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act="trashRestore"],[data-act="trashEmpty"]'); if (!b) return;
@@ -143,4 +145,25 @@ document.addEventListener('click', e => {
   const t = all[i].t; all.splice(i, 1); localStorage.setItem('mt_trash', JSON.stringify(all));
   if (!S.tasks.some(x => x.id === t.id)) { S.tasks.push(normTask(t)); save(); queueSync(t.id); }
   toast('↶ Recuperada: ' + (t.title || 'tarea')); render();
+});
+
+async function trashCloudLoad() {
+  ui.trashCloud = null;
+  if (!cloud.on || !cloud.sb) { ui.trashCloud = []; return; }
+  const since = new Date(Date.now() - 30 * 864e5).toISOString();
+  const { data, error } = await cloud.sb.from('task_log').select('id,at,task_id,list_id,by_user,by_email,old_data').is('new_data', null).gte('at', since).order('at', { ascending: false }).limit(200);
+  ui.trashCloud = error ? [] : (data || []); if (ui.view === 'trash') renderMain();
+}
+function trashCloudHtml(local) {
+  const c = ui.trashCloud; if (c === null || c === undefined) return '<p class="hint">Cargando…</p>';
+  const skip = new Set(local.map(x => x.t.id)), seen = new Set();
+  const rows = c.filter(r => r.old_data && !S.tasks.some(t => t.id === r.task_id) && !skip.has(r.task_id) && !seen.has(r.task_id) && seen.add(r.task_id));
+  return rows.map(r => `<div class="xpl" style="grid-template-columns:130px 1fr auto"><b>${new Date(r.at).toLocaleDateString('es-ES')}</b><em>${esc(r.old_data.title || '(sin título)')} <span>${esc(L(r.list_id)?.name || 'lista eliminada')} · ${r.by_user && r.by_user === cloud.meId ? 'tú' : r.by_email ? esc(nameOf(r.by_email)) : '—'}</span></em>${L(r.list_id) ? `<button class="pill" data-act="trashCloudRestore" data-id="${r.id}">↶ Recuperar</button>` : ''}</div>`).join('') || '<p class="hint">Nada borrado en los últimos 30 días.</p>';
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act="trashCloudRestore"]'); if (!b) return;
+  const r = (ui.trashCloud || []).find(x => String(x.id) === b.dataset.id); if (!r) return;
+  const { error } = await cloud.sb.from('tasks').upsert({ id: r.task_id, list_id: r.list_id, data: r.old_data, updated_at: new Date().toISOString() });
+  if (error) return toast('No se pudo recuperar.');
+  toast('↶ Recuperada: ' + (r.old_data.title || 'tarea')); ui.trashCloud = undefined; setTimeout(() => { cloud.pull?.(); renderMain(); }, 700);
 });
