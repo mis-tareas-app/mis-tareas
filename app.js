@@ -144,12 +144,19 @@ function viewTasks(v) {
   if (v === 'mine') return ts.filter(t => t.assignees.some(a => a.email === cloud.me));
   if (v.startsWith('tag:')) return ts.filter(t => t.tags.includes(v.slice(4)));
   if (v.startsWith('list:')) return ts.filter(t => t.listId === v.slice(5));
-  if (v.startsWith('q:')) { const q = v.slice(2).toLowerCase(); return ts.filter(t => (t.title + ' ' + (t.note || '') + ' ' + t.steps.map(s => s.t).join(' ') + ' ' + t.tags.join(' ') + ' ' + (t.cmt || '') + ' ' + Object.values(t.exp || {}).join(' ') + ' ' + (L(t.listId)?.name || '')).toLowerCase().includes(q)); }
+  if (v.startsWith('q:')) { const qa = searchTerms(v.slice(2)); const tq = qa.f.length ? ts.filter(t => qa.f.every(([k, w]) => (k === 'lista' ? L(t.listId)?.name || '' : (t.exp || {})[k] || '').toLowerCase().includes(w))) : ts; const q = qa.q; return tq.filter(t => (t.title + ' ' + (t.note || '') + ' ' + t.steps.map(s => s.t).join(' ') + ' ' + t.tags.join(' ') + ' ' + (t.cmt || '') + ' ' + Object.values(t.exp || {}).join(' ') + ' ' + (L(t.listId)?.name || '')).toLowerCase().includes(q)); }
   return [];
+}
+const SKEYS = ['id', 'nrec', 'ape', 'nom', 'proc', 'tipo', 'asunto', 'organo', 'estado', 'sentido', 'actserv', 'proxima', 'lista'];
+function searchTerms(s) {   // "nrec:437 ape:garcia texto" → filtros por campo + texto libre
+  const f = [], rest = [];
+  s.split(/\s+/).filter(Boolean).forEach(w => { const m = w.match(/^([a-z]+):(.+)$/i); if (m && SKEYS.includes(m[1].toLowerCase())) f.push([m[1].toLowerCase(), m[2].toLowerCase()]); else rest.push(w); });
+  return { f, q: rest.join(' ').toLowerCase() };
 }
 function viewTitle(v) {
   if (v === 'sync') return 'Estado de la sincronización';
   if (v === 'hoy') return 'Hoy';
+  if (v === 'trash') return 'Papelera';
   if (v === 'exec') return 'Dashboard ejecutivo';
   if (v === 'hist') return 'Historial de cambios';
   if (v === 'gantt') return 'Línea de tiempo';
@@ -211,11 +218,17 @@ function toggleDone(t) {
   save(); render(); queueSync(t.id);
   if (!_quietDone && !t.repeat) toastUndo(t.done ? '✓ Completada' : 'Reabierta', () => { _quietDone = true; toggleDone(t); _quietDone = false; });
 }
+const trashGet = () => { try { return JSON.parse(localStorage.getItem('mt_trash') || '[]'); } catch { return []; } };
+function trashAdd(t) {   // papelera local: 30 días, solo en este dispositivo
+  const lim = Date.now() - 30 * 864e5, a = trashGet().filter(x => x.at > lim).slice(-199);
+  a.push({ at: Date.now(), t: { ...t, attachments: [] } });
+  try { localStorage.setItem('mt_trash', JSON.stringify(a)); } catch { }
+}
 function delTask(t) {
   const canUndo = !(t.attachments || []).length && !t.gcalId, copy = t;
   if (t.gcalId) gDeleteEvent(t.gcalId);
   t.attachments.forEach(a => fileRemove(t, a));
-  S.tasks = S.tasks.filter(x => x !== t); if (ui.sel === t.id) ui.sel = null; save(); render();
+  trashAdd(t); S.tasks = S.tasks.filter(x => x !== t); if (ui.sel === t.id) ui.sel = null; save(); render();
   if (canUndo) toastUndo('Tarea eliminada', () => { S.tasks.push(copy); save(); render(); });
 }
 
@@ -237,7 +250,7 @@ function renderSide() {
   const nav = (v, ic, nm) => `<button class="nav ${ui.view === v ? 'on' : ''}" ${v.startsWith('list:') && L(v.slice(5))?.dir ? `data-dc style="--dc:${dirCol(L(v.slice(5)).dir)}" title="${esc(L(v.slice(5)).dir)}"` : ''} data-act="view" data-v="${esc(v)}" ${v.startsWith('list:') ? `data-drop="${esc(v.slice(5))}" draggable="true"` : ''}><span class="ic">${ic}</span><span class="nm">${esc(nm)}</span>${v.startsWith('list:') && prioN(L(v.slice(5))) ? `<span class="pbadge" title="Prioridad ${prioN(L(v.slice(5)))}">⚑${prioN(L(v.slice(5)))}</span>` : ''}${v.startsWith('list:') && L(v.slice(5))?.urg ? `<span class="ubadge" style="--c:${URGS[L(v.slice(5)).urg][2]}" title="Urgencia ${URGS[L(v.slice(5)).urg][1].toLowerCase()}">${URGS[L(v.slice(5)).urg][1]}</span>` : ''}${v.startsWith('list:') && typeof listPlazoDot === 'function' ? listPlazoDot(L(v.slice(5))) : ''}<span class="ct">${count(v) || ''}</span></button>`;
   const cb = cloud.on && cloud.me ? `<div class="cloudBadge">☁️ ${esc(cloud.me)}<br><span data-act="view" data-v="sync" style="cursor:pointer;text-decoration:underline dotted" title="Ver el estado de la sincronización">${esc(cloud.status || '')}</span> <button data-act="notifs" title="Avisos">🔔${cloud.unread ? ` <b>${cloud.unread}</b>` : ''}</button> <button data-act="logout">Salir</button></div>` : '';
   const dark = S.settings.theme === 'dark' || (S.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  $('#side').innerHTML = `<div class="sideTop"><button class="nav sideHide" data-act="sideHide" title="Para volver a verlo, pulsa ☰ arriba a la izquierda"><span class="ic">«</span><span class="nm">Ocultar menú</span></button><button class="themeBtn" data-act="theme" title="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}" aria-label="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}">${dark ? IC.myday : IC.moon}</button></div>` + cb + `<div class="nav ${ui.view === 'dash' ? 'on' : ''}" role="button" data-act="view" data-v="dash"><span class="ic">${IC.dash}</span><span class="nm">Panel e informes</span></div><div class="nav ${ui.view === 'cal' ? 'on' : ''}" role="button" data-act="view" data-v="cal"><span class="ic">${IC.cal}</span><span class="nm">Calendario</span></div><div class="nav ${ui.view === 'hoy' ? 'on' : ''}" role="button" data-act="view" data-v="hoy"><span class="ic">🎯</span><span class="nm">Hoy</span></div><div class="nav ${ui.view === 'exec' ? 'on' : ''}" role="button" data-act="view" data-v="exec"><span class="ic">🏛</span><span class="nm">Dashboard ejecutivo</span></div><div class="nav ${ui.view === 'gantt' ? 'on' : ''}" role="button" data-act="view" data-v="gantt"><span class="ic">📅</span><span class="nm">Línea de tiempo</span></div>${cloud.on ? `<div class="nav ${ui.view === 'hist' ? 'on' : ''}" role="button" data-act="view" data-v="hist"><span class="ic">🕘</span><span class="nm">Historial de cambios</span></div>` : ''}<div class="nav ${ui.view === 'fases' ? 'on' : ''}" role="button" data-act="view" data-v="fases"><span class="ic">${IC.fases}</span><span class="nm">Fases de supletorias</span></div><div class="sep"></div><div class="search"><input id="q" placeholder="Buscar" value="${esc(ui.q)}"><span class="sIc">${IC.search}</span></div>` +
+  $('#side').innerHTML = `<div class="sideTop"><button class="nav sideHide" data-act="sideHide" title="Para volver a verlo, pulsa ☰ arriba a la izquierda"><span class="ic">«</span><span class="nm">Ocultar menú</span></button><button class="themeBtn" data-act="theme" title="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}" aria-label="${dark ? 'Cambiar a claro' : 'Cambiar a oscuro'}">${dark ? IC.myday : IC.moon}</button></div>` + cb + `<div class="nav ${ui.view === 'dash' ? 'on' : ''}" role="button" data-act="view" data-v="dash"><span class="ic">${IC.dash}</span><span class="nm">Panel e informes</span></div><div class="nav ${ui.view === 'cal' ? 'on' : ''}" role="button" data-act="view" data-v="cal"><span class="ic">${IC.cal}</span><span class="nm">Calendario</span></div><div class="nav ${ui.view === 'hoy' ? 'on' : ''}" role="button" data-act="view" data-v="hoy"><span class="ic">🎯</span><span class="nm">Hoy</span></div><div class="nav ${ui.view === 'trash' ? 'on' : ''}" role="button" data-act="view" data-v="trash"><span class="ic">🗑</span><span class="nm">Papelera</span></div><div class="nav ${ui.view === 'exec' ? 'on' : ''}" role="button" data-act="view" data-v="exec"><span class="ic">🏛</span><span class="nm">Dashboard ejecutivo</span></div><div class="nav ${ui.view === 'gantt' ? 'on' : ''}" role="button" data-act="view" data-v="gantt"><span class="ic">📅</span><span class="nm">Línea de tiempo</span></div>${cloud.on ? `<div class="nav ${ui.view === 'hist' ? 'on' : ''}" role="button" data-act="view" data-v="hist"><span class="ic">🕘</span><span class="nm">Historial de cambios</span></div>` : ''}<div class="nav ${ui.view === 'fases' ? 'on' : ''}" role="button" data-act="view" data-v="fases"><span class="ic">${IC.fases}</span><span class="nm">Fases de supletorias</span></div><div class="sep"></div><div class="search"><input id="q" placeholder="Buscar" value="${esc(ui.q)}"><span class="sIc">${IC.search}</span></div>` +
     SMART.map(s => nav(s[0], s[1], s[2]) + (s[0] === 'waiting' ? tagsSide(nav) : '')).join('') + `<div class="nav ${ui.view === 'suples' ? 'on' : ''}" role="button" data-act="view" data-v="suples"><span class="ic">${IC.suples}</span><span class="nm">Suples</span></div>` + '<div class="sep"></div>' +
     listsSide(nav) +
     `<button class="nav newList" data-act="newList"><span class="ic">＋</span><span class="nm">Nueva lista</span></button><button class="nav newList" data-act="grpNew"><span class="ic">▤</span><span class="nm">Nuevo grupo</span></button>
@@ -341,6 +354,7 @@ function renderMain() {
   if (v === 'fases') return renderFases(m);
   if (v === 'sync') return renderSync(m);
   if (v === 'hoy') return renderHoy(m);
+  if (v === 'trash') return renderTrash(m);
   if (v === 'exec') return renderExec(m);
   if (v === 'hist') return renderHist(m);
   if (v === 'gantt') return renderGantt(m);
@@ -708,6 +722,11 @@ function openSettings() {
   gStatus(); $('#setDlg').showModal();
 }
 $('#sStyle').onchange = e => { S.settings.style = e.target.value; save(); applyTheme(); };
+$('#sBackup').onclick = () => {
+  const d = { app: 'Mis Tareas', fecha: new Date().toISOString(), lists: S.lists, groups: S.groups, tasks: S.tasks };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); a.download = 'mis-tareas-copia-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('⇩ Copia descargada: ' + S.tasks.length + ' tareas');
+};
 $('#sFont').value = localStorage.getItem('mt_font') || '1'; $('#sFont').onchange = e => { localStorage.setItem('mt_font', e.target.value); applyFont(); };
 $('#sTheme').onchange = e => { S.settings.theme = e.target.value; save(); applyTheme(); };
 $('#sClient').onchange = e => { S.settings.clientId = e.target.value.trim(); S.settings.gConnected = false; gTokenClient = null; save(); gStatus(); };

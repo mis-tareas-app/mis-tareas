@@ -5,6 +5,7 @@ function renderHoy(m) {
   const t0 = today(), open = S.tasks.filter(t => !t.done && L(t.listId)), row = (t, lab, cls = '') => `<div class="xpl ${cls}" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}"><b>${lab}</b><span>${esc(L(t.listId)?.name || '')}</span><em>${esc(t.title)}</em></div>`;
   const dl = d => { const n = dayDiff(d, t0); return n < 0 ? 'Atrasada ' + -n + ' d' : n === 0 ? 'Hoy' : n === 1 ? 'Mañana' : 'en ' + n + ' d'; };
   const exps = typeof expTasks === 'function' ? expTasks().filter(t => !t.done && t.exp?.plazo && dayDiff(t.exp.plazo, t0) <= 7).sort((a, b) => a.exp.plazo.localeCompare(b.exp.plazo)) : [];
+  const nxt = typeof expTasks === 'function' ? expTasks().filter(t => !t.done && (t.exp?.proxima || '').trim()).sort((a, b) => (a.exp.plazo || '9').localeCompare(b.exp.plazo || '9')) : [];
   const due = open.filter(t => t.due && t.due <= t0 && !(typeof isExp === 'function' && isExp(L(t.listId)))).sort((a, b) => a.due.localeCompare(b.due));
   const rem = open.filter(t => (t.reminder || '').slice(0, 10) === t0 && !t.due);
   const md = typeof viewTasks === 'function' ? viewTasks('myday').filter(t => !t.done) : [];
@@ -13,7 +14,8 @@ function renderHoy(m) {
   const card = (ti, sub, body, cls = '') => `<section class="excard ${cls}"><header><h3>${ti}</h3>${sub ? `<span>${sub}</span>` : ''}</header>${body || '<p class="hint">Nada pendiente 🎉</p>'}</section>`;
   m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🎯 Hoy<span class="sub">${new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h1></div>
   <div class="scroll exdash" id="scroll"><div class="exgrid">
-    ${card('⚖️ Plazos de expedientes', 'vencidos y próximos 7 días', exps.map(t => row(t, dl(t.exp.plazo), dayDiff(t.exp.plazo, t0) < 0 ? 'over' : 'soon')).join(''), 'span3')}
+    ${card('🧭 Próximas acciones de expedientes', '', nxt.map(t => `<div class="xpl" data-act="gOpen" data-l="${t.listId}" data-id="${t.id}"><b>${t.exp.plazo ? dl(t.exp.plazo) : '·'}</b><span>${esc(L(t.listId)?.name || '')}</span><em>${esc(t.exp.proxima)} — ${esc(t.title)}</em></div>`).join(''), 'span3')}
+    ${card('⚖️ Plazos de expedientes', 'vencidos y próximos 7 días', exps.map(t => row(t, dl(t.exp.plazo), dayDiff(t.exp.plazo, t0) < 0 ? 'over' : 'soon').replace('</em>', (t.exp.proxima ? ' → ' + esc(t.exp.proxima) : '') + '</em>')).join(''), 'span3')}
     ${card('📌 Vencen hoy o atrasadas', open.length ? due.length + ' tareas' : '', due.slice(0, 25).map(t => row(t, dl(t.due), t.due < t0 ? 'over' : 'soon')).join('') + (due.length > 25 ? `<p class="hint">y ${due.length - 25} más (vista Planificado)</p>` : ''), 'span3')}
     ${card('⏰ Recordatorios de hoy', '', rem.map(t => row(t, (t.reminder || '').slice(11) || 'Hoy')).join(''), 'span3')}
     ${card('☀️ Mi día', '', md.slice(0, 20).map(t => row(t, t.due ? dl(t.due) : '·')).join(''), 'span3')}
@@ -124,3 +126,21 @@ try { applyFont(); } catch { }
     else if (t0.id === 'bdue' && t0.value) { const ts = sel().map(T).filter(Boolean); ts.forEach(t => { t.due = t0.value; }); save(); ui.selIds = []; toast('📅 Fecha cambiada en ' + ts.length + ' tareas'); renderMain(); draw(); }
   });
 })();
+
+/* ===== Papelera (30 días, solo en este dispositivo) ===== */
+function renderTrash(m) {
+  m.dataset.bg = 'none'; m.style.background = '';
+  const lim = Date.now() - 30 * 864e5, a = trashGet().filter(x => x.at > lim).reverse();
+  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>🗑 Papelera</h1></div>
+  <div class="scroll exdash" id="scroll"><section class="excard span3"><header><h3>Tareas eliminadas</h3><span>${a.length} · se guardan 30 días en este dispositivo</span></header>
+  ${a.map(x => `<div class="xpl" style="grid-template-columns:130px 1fr auto"><b>${new Date(x.at).toLocaleDateString('es-ES')}</b><em>${esc(x.t.title || '(sin título)')} <span>${esc(L(x.t.listId)?.name || 'lista eliminada')}</span></em>${L(x.t.listId) ? `<button class="pill" data-act="trashRestore" data-at="${x.at}">↶ Recuperar</button>` : ''}</div>`).join('') || '<p class="hint">La papelera está vacía.</p>'}
+  ${a.length ? '<div class="xacts"><button class="pill" data-act="trashEmpty">Vaciar papelera</button></div>' : ''}</section></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act="trashRestore"],[data-act="trashEmpty"]'); if (!b) return;
+  if (b.dataset.act === 'trashEmpty') { if (confirm('¿Vaciar la papelera? Ya no se podrán recuperar.')) { localStorage.removeItem('mt_trash'); renderMain(); } return; }
+  const all = trashGet(), i = all.findIndex(x => String(x.at) === b.dataset.at); if (i < 0) return;
+  const t = all[i].t; all.splice(i, 1); localStorage.setItem('mt_trash', JSON.stringify(all));
+  if (!S.tasks.some(x => x.id === t.id)) { S.tasks.push(normTask(t)); save(); queueSync(t.id); }
+  toast('↶ Recuperada: ' + (t.title || 'tarea')); render();
+});
