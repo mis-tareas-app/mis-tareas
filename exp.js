@@ -39,7 +39,7 @@ function expForm(t) {
     ${G.map(sec).join('')}
     <div class="xgrid"><label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
     ${xTimeline(t)}${xLog(t)}${xLinked(t)}${xHist(t)}
-    <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button><button class="pill" data-act="expDoc" data-k="alegaciones" data-id="${t.id}">📝 Word: Alegaciones</button><button class="pill" data-act="expDoc" data-k="remision" data-id="${t.id}">📝 Word: Remisión</button><button class="pill" data-act="expDoc" data-k="informe" data-id="${t.id}">📝 Word: Informe</button></div></div>`;
+    <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button><button class="pill" data-act="expDoc" data-k="alegaciones" data-id="${t.id}">📝 Word: Alegaciones</button><button class="pill" data-act="expDoc" data-k="remision" data-id="${t.id}">📝 Word: Remisión</button><button class="pill" data-act="expDoc" data-k="informe" data-id="${t.id}">📝 Word: Informe</button><button class="pill" data-act="expCompleto" data-id="${t.id}">📦 Expediente completo (Word)</button></div></div>`;
 }
 const xShut = () => { try { return JSON.parse(localStorage.getItem('mt_xsec') || '[]'); } catch { return []; } };
 document.addEventListener('toggle', e => {
@@ -106,7 +106,7 @@ document.addEventListener('change', e => {
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="expDoc"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
+  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="expDoc"],[data-act="expCompleto"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'expNew' && matchMedia('(max-width:700px)').matches) return xQuick(b.dataset.l);
   if (a === 'expNew') {
@@ -132,6 +132,7 @@ document.addEventListener('click', e => {
   else if (a === 'xbdone') { const ts = xs().sel.map(T).filter(t => t && !t.done); ts.forEach(toggleDone); xs().sel = []; toast('✓ ' + ts.length + ' completados'); renderMain(); }
   else if (a === 'expFicha') xFicha(T(b.dataset.id));
   else if (a === 'expDoc') xDoc(T(b.dataset.id), b.dataset.k);
+  else if (a === 'expCompleto') xCompleto(T(b.dataset.id));
   else if (a === 'xics') xIcs();
   else if (a === 'xinf') xInforme(false);
   else if (a === 'xinfmail') xInforme(true);
@@ -304,6 +305,45 @@ async function xHistLoad(id) {
     return [r.old_data ? '' : 'Creado', ch, r];
   }).map((x, i) => [x[0], x[1], data[i]]).filter(x => x[0] || x[1].length);
   box.innerHTML = rows.length ? rows.map(([tag, ch, r]) => `<div class="xpl" style="grid-template-columns:120px 90px 1fr"><b>${new Date(r.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b><span>${r.by_user && r.by_user === cloud.meId ? 'tú' : r.by_email ? esc(nameOf(r.by_email)) : '—'}</span><em>${tag ? esc(tag) : ch.join(' · ')}</em></div>`).join('') : '<p class="hint">Sin cambios registrados en los campos del expediente (el registro guarda 45 días).</p>';
+}
+
+/* ---- expediente completo en un solo Word: ficha + observaciones + pasos + actuaciones + adjuntos + historial de cambios ---- */
+async function xCompleto(t) {
+  if (!t) return; const x = expOf(t), dt = v => v ? fmtDate(v) : '';
+  const tb = rows => `<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse;width:100%">${rows.map(r => `<tr>${r.map((c, i) => `<td${i === 0 ? ' style="width:32%;background:#f2f2f2"><b' : '><span'}>${c}</${i === 0 ? 'b' : 'span'}></td>`).join('')}</tr>`).join('')}</table>`;
+  const ficha = [...XF.map(f => [f[1], f[2] === 'date' ? dt(x[f[0]]) : x[f[0]]]), ['Fecha de entrada', dt(t.start)], ['Fecha de salida', dt(t.due)]].filter(r => r[1]).map(r => [esc(r[0]), esc(r[1])]);
+  const log = [...(x.log || [])].sort((a, b) => (a.d || '').localeCompare(b.d || ''));
+  let hist = null;
+  if (cloud.on) {
+    try {
+      const { data, error } = await cloud.sb.from('task_log').select('at,old_data,new_data,by_user,by_email').eq('task_id', t.id).order('at', { ascending: true }).limit(200);
+      if (!error) hist = data;
+    } catch (e) { /* sin historial */ }
+  }
+  const lab = Object.fromEntries(XF.map(f => [f[0], f[1]])), dv = v => /^\d{4}-\d\d-\d\d$/.test(v) ? fmtDate(v) : String(v || '—').slice(0, 60);
+  const histRows = (hist || []).map(r => {
+    const o = r.old_data || {}, n = r.new_data; const quien = r.by_user && r.by_user === cloud.meId ? 'yo' : r.by_email ? nameOf(r.by_email) : '—';
+    const f = new Date(r.at).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    if (!n) return [esc(f), esc(quien) + ': borrado'];
+    if (!r.old_data) return [esc(f), esc(quien) + ': creado'];
+    const ch = []; XF.forEach(([k]) => { const a = (o.exp || {})[k] || '', b = (n.exp || {})[k] || ''; if (a !== b) ch.push(`${lab[k]}: ${dv(a)} → ${dv(b)}`); });
+    if (!!o.done !== !!n.done) ch.push(n.done ? 'completado' : 'reabierto');
+    if ((o.note || '') !== (n.note || '')) ch.push('observaciones');
+    if (JSON.stringify((o.exp || {}).log || []) !== JSON.stringify((n.exp || {}).log || [])) ch.push('actuaciones');
+    return ch.length ? [esc(f), esc(quien) + ': ' + esc(ch.join(' · '))] : null;
+  }).filter(Boolean);
+  const sec = (h, body) => `<h2>${h}</h2>${body}`;
+  const body = `<h1>${esc(expTitle(t))}</h1><p style="color:#555">${esc(L(t.listId)?.name || '')} · ${t.done ? 'Completado' : 'Abierto'} · generado el ${fmtDate(today())}</p>`
+    + sec('Datos del expediente', tb(ficha))
+    + ((t.note || '').trim() ? sec('Observaciones', `<p>${esc(t.note).replace(/\n/g, '<br>')}</p>`) : '')
+    + (t.steps && t.steps.length ? sec('Pasos', `<ul>${t.steps.map(s => `<li>${s.done ? '☑' : '☐'} ${esc(s.t)}</li>`).join('')}</ul>`) : '')
+    + (log.length ? sec('Actuaciones', tb(log.map(l => [esc(dt(l.d)), esc(l.t)]))) : '')
+    + ((t.attachments || []).length ? sec('Documentos adjuntos', `<ul>${t.attachments.map(a => `<li>${esc(a.name)}</li>`).join('')}</ul>`) : '')
+    + (hist === null ? (cloud.on ? '<p style="color:#888">(No se pudo cargar el historial de cambios.)</p>' : '') : sec('Historial de cambios (últimos 45 días)', histRows.length ? tb(histRows) : '<p style="color:#888">Sin cambios registrados.</p>'));
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(expTitle(t))}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.35}h1{font-size:17pt;margin:0 0 4pt}h2{font-size:13pt;margin:16pt 0 6pt;border-bottom:1px solid #999}</style></head><body>${body}</body></html>`;
+  const nm = (String(x.id || x.nrec || 'expediente').replace(/[^\w.-]+/g, '_') || 'expediente') + '-completo.doc';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' })); a.download = nm; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Expediente completo descargado: ' + nm);
 }
 
 /* ---- calendario (.ics) con plazos y vistas de los expedientes abiertos ---- */

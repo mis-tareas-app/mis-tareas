@@ -167,3 +167,41 @@ document.addEventListener('click', async e => {
   if (error) return toast('No se pudo recuperar.');
   toast('↶ Recuperada: ' + (r.old_data.title || 'tarea')); ui.trashCloud = undefined; setTimeout(() => { cloud.pull?.(); renderMain(); }, 700);
 });
+
+/* ===== Ayuda dentro de la app ===== */
+function renderHelp(m) {
+  m.dataset.bg = 'none'; m.style.background = '';
+  const sec = (t, items) => `<section class="excard"><header><h3>${t}</h3></header><ul style="margin:6px 0 2px;padding-left:18px;line-height:1.6">${items.map(i => `<li>${i}</li>`).join('')}</ul></section>`;
+  m.innerHTML = `<div class="mhead noprint"><button class="burger" data-act="burger">☰</button><h1>❓ Ayuda<span class="sub">lo esencial de Mis Tareas</span></h1></div>
+  <div class="scroll" id="scroll"><div class="exdash" style="display:grid;gap:14px;max-width:860px">
+  ${sec('Vistas del menú', [
+    '<b>Mi día, Importante, Urgente</b>: lo que marcas a mano o tiene urgencia.',
+    '<b>Planificado / Esta semana</b>: tareas con fecha de vencimiento o de recordatorio.',
+    '<b>🎯 Hoy</b>: plazos de expedientes, vencidas, recordatorios y próximas acciones.',
+    '<b>Fases y Suples</b>: tablero y gráficas de las supletorias (arrastra una tarjeta para cambiarla de fase).',
+    '<b>Dashboard ejecutivo</b>: resumen del grupo SUPLES con filtros de dirección, fase, urgencia y prioridad.',
+    '<b>Historial de cambios</b>: quién cambió qué, con «Deshacer». Guarda 45 días.',
+    '<b>🗑 Papelera</b>: lo borrado en los últimos 30 días, también desde otros dispositivos.'])}
+  ${sec('Filtros en el menú lateral', [
+    'Cada grupo de listas tiene filas de chips para filtrar por <b>dirección</b>, <b>urgencia</b> (🚨) y <b>prioridad</b> (⚑). Se combinan entre sí.',
+    'El botón ⚲ del grupo abre lo mismo como menú y se resalta cuando hay un filtro puesto. El botón ↕ ordena las listas del grupo.'])}
+  ${sec('Buscar', [
+    '<b>/</b> o <b>Ctrl+K</b> abre el buscador. <b>N</b> crea una tarea nueva.',
+    'Búsqueda por campo (sin espacios en el valor): <code>nrec:437</code>, <code>ape:garcia</code>, <code>estado:sentencia</code>, <code>lista:reclamaciones</code>. Campos: id, nrec, ape, nom, proc, tipo, asunto, organo, estado, sentido, actserv, proxima, lista.'])}
+  ${sec('Expedientes', [
+    'Las listas de RECLAMACIONES, RECURSOS y ESCR/INF/RESOL son de expedientes: tabla, ficha, filtros por estado y sentido, selección múltiple y exportar a Excel o PDF.',
+    'El <b>plazo límite</b> se pone en rojo si venció y en naranja si faltan 7 días o menos. No se calcula solo: lo escribes tú.',
+    'La <b>próxima acción</b> sale en Hoy y se marca si lleva más de 15 días sin actualizar.',
+    'En la ficha: <b>🖨 Ficha PDF</b>, <b>📝 Word</b> (alegaciones, remisión, informe; lo amarillo entre corchetes lo rellenas tú) y <b>📦 Expediente completo</b>.',
+    '<b>📅 Calendario</b> descarga un .ics con plazos y vistas. <b>📊 Informe</b> lo imprime o te lo envía por correo. Cada lunes llega uno automático a tu Gmail.'])}
+  ${sec('Compartir y colaborar', [
+    'Desde ⋯ → Compartir lista puedes añadir personas. Cada lista tiene <b>💬 Chat</b> y cada tarea admite comentarios; escribe <b>@</b> para mencionar a alguien.',
+    'No escribas datos personales de empleados en chats ni comentarios.'])}
+  ${sec('Copias de seguridad', [
+    'Cada domingo llega una copia por correo y cada noche se guarda una en la nube (14 días).',
+    'Ajustes → «Copia de seguridad» descarga un JSON con todo. Contiene datos personales de empleados: guárdalo en un sitio privado.'])}
+  ${sec('En el móvil', [
+    'Instala la app desde el navegador («Añadir a pantalla de inicio»). Abajo tienes Hoy, Listas, Buscar y Añadir.',
+    'Si la sincronización falla, toca el estado del menú: verás el último error y el botón Reintentar o Actualizar la app.'])}
+  </div></div>`;
+}

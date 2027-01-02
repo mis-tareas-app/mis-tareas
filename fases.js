@@ -26,7 +26,12 @@ function faseInfo(l) {
 const byDir = (a, b) => { const f = x => { const i = DIRS.indexOf(x.l.dir || ''); return x.l.dir ? (i < 0 ? 98 : i) : 99; }; return f(a) - f(b) || a.l.name.localeCompare(b.l.name, 'es', { sensitivity: 'base', numeric: true }); };
 function renderFases(m) {
   m.dataset.bg = 'none'; m.style.background = '';
-  const items = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f).sort(byDir);
+  const fc = ui.fsf ||= { dir: '', urg: '', prio: '' };
+  const todas = S.lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f).sort(byDir);
+  const items = todas.filter(({ l }) => (!fc.dir || (l.dir || '') === (fc.dir === '__none' ? '' : fc.dir)) && (fc.urg === '' || (l.urg || 0) === +fc.urg) && (!fc.prio || (fc.prio === '__none' ? !prioN(l) : String(prioN(l)) === fc.prio)));
+  const ch = (k, v, txt, col) => `<button class="dch ${String(fc[k]) === String(v) ? 'on' : ''}" data-act="fsf" data-k="${k}" data-v="${esc(v)}" style="--dc:${col}">${esc(txt)}</button>`;
+  const pv = prioVals(todas.map(x => x.l));
+  const filtros = `<div class="fflt"><div class="exfl"><span>Dirección</span><div class="exfc">${ch('dir', '', 'Todas', '#64748b')}${DIRS.map((x, i) => ch('dir', x, DIRSHORT[i], DIRCOL[i])).join('')}${ch('dir', '__none', 'Sin dirección', '#94a3b8')}</div></div><div class="exfl"><span>Urgencia</span><div class="exfc">${ch('urg', '', 'Todas', '#64748b')}${URGS.map(u => ch('urg', u[0], u[1], u[2])).join('')}</div></div>${pv.length ? `<div class="exfl"><span>Prioridad</span><div class="exfc">${ch('prio', '', 'Todas', '#64748b')}${pv.map(n => ch('prio', String(n), '⚑ ' + n, '#7c3aed')).join('')}${ch('prio', '__none', 'Sin prioridad', '#94a3b8')}</div></div>` : ''}</div>`;
   // Comentarios (📝) de las tareas pendientes de la lista: primero el de la tarea que toca, luego los demás (máx. 3).
   const cmts = (l, f) => S.tasks.filter(t => t.listId === l.id && t.cmt && !t.done).sort((a, b) => (b === f.next) - (a === f.next)).slice(0, 3).map(t => ({ cmt: t.cmt, title: t.title, code: t === f.next ? '' : (codeOf(t) ? codeOf(t).L + (codeOf(t).n ? '.' + codeOf(t).n : '') : '') }));
   const card = ({ l, f }) => {
@@ -39,10 +44,12 @@ function renderFases(m) {
       <div class="tprog">${bar(f.pct)}<span>${f.done}/${f.total}</span></div>
       <div class="fm">${d !== null ? `último paso hace ${d} d` : 'sin empezar'}${f.manual ? ` · 📌 a mano <button class="x" data-act="faseAuto" title="Volver a automático (según las tareas)">↺</button>` : ''}${f.manual && f.auto !== f.fase ? ` <span class="over" title="Según las tareas iría en: ${esc(FASES[f.auto][0])}">≠ tareas</span>` : ''}</div></div>`;
   };
-  m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>🧭 Fases de supletorias<span class="sub">${items.length} listas · la fase sale de la primera tarea pendiente (A…K) · arrastra una tarjeta para cambiarla de fase: se marcan las tareas anteriores como hechas (te pide confirmación)</span></h1></div>
+  m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>🧭 Fases de supletorias<span class="sub">${items.length}${items.length !== todas.length ? ' de ' + todas.length : ''} listas · la fase sale de la primera tarea pendiente (A…K) · arrastra una tarjeta para cambiarla de fase: se marcan las tareas anteriores como hechas (te pide confirmación)</span></h1></div>
+    ${filtros}
     <div class="scroll fboard" id="scroll">${FASES.map((f, i) => { const cs = items.filter(x => x.f.fase === i); return `<section class="fcol" data-fase="${i}" style="--fc:${f[2]};--ft:${f[3]}"><h3><b>${i + 1}</b><span>${esc(f[0])}</span><em>${cs.length}</em></h3>${cs.map(card).join('') || '<div class="hint fempty">—</div>'}</section>`; }).join('')}</div>`;
 }
 document.addEventListener('click', e => {
+  const fb = e.target.closest('[data-act="fsf"]'); if (fb) { const c = ui.fsf ||= { dir: '', urg: '', prio: '' }; c[fb.dataset.k] = String(c[fb.dataset.k]) === fb.dataset.v ? '' : fb.dataset.v; renderMain(); return; }
   const b = e.target.closest('[data-act="faseAuto"],[data-act="faseOpen"]'); if (!b) return;
   const l = L(b.closest('[data-fl]').dataset.fl); if (!l) return;
   if (b.dataset.act === 'faseAuto') { e.stopPropagation(); delete l.phase; save(); renderMain(); }

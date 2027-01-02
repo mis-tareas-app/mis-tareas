@@ -5,7 +5,7 @@ const exName = e => { const c = [...(S.settings.equipo || []), ...(typeof gcon !
 const exPct = (a, b) => b ? Math.round(a / b * 100) : 0;
 function exData(noFase) {
   const c = exCfg(), t0 = today(), t7 = addDays(t0, 7);
-  const gs = groups().find(g => /^suples?$/i.test(g.name.trim())), lists = S.lists.filter(l => (gs ? lgOf(l.id) === gs.id : !!faseInfo(l)) && (!c.dir || (l.dir || '') === (c.dir === '__none' ? '' : c.dir)) && (c.urg === '' || (l.urg || 0) === +c.urg) && (noFase || c.fase === '' || faseInfo(l)?.fase === +c.fase));
+  const gs = groups().find(g => /^suples?$/i.test(g.name.trim())), lists = S.lists.filter(l => (gs ? lgOf(l.id) === gs.id : !!faseInfo(l)) && (!c.dir || (l.dir || '') === (c.dir === '__none' ? '' : c.dir)) && (c.urg === '' || (l.urg || 0) === +c.urg) && (!c.prio || (c.prio === '__none' ? !prioN(l) : String(prioN(l)) === c.prio)) && (noFase || c.fase === '' || faseInfo(l)?.fase === +c.fase));
   const ids = new Set(lists.map(l => l.id)), ts = S.tasks.filter(t => ids.has(t.listId)), pend = ts.filter(t => !t.done);
   const su = lists.map(l => ({ l, f: faseInfo(l) })).filter(x => x.f);
   const suT = ts.filter(t => su.some(x => x.l.id === t.listId) && codeOf(t));
@@ -24,10 +24,13 @@ function renderExec(m) {
   const avance = exPct(d.suDone, d.suTot), pub = d.su.filter(x => x.f.fase === FASES.length - 1).length;
   const chipD = (v, txt, col) => `<button class="dch ${c.dir === v ? 'on' : ''}" data-act="exf" data-k="dir" data-v="${esc(v)}" style="--dc:${col}">${esc(txt)}</button>`;
   const chipU = (v, txt, col) => `<button class="dch ${String(c.urg) === String(v) ? 'on' : ''}" data-act="exf" data-k="urg" data-v="${v}" style="--dc:${col}">${esc(txt)}</button>`;
+  const chipP = (v, txt, col) => `<button class="dch ${(c.prio || '') === v ? 'on' : ''}" data-act="exf" data-k="prio" data-v="${esc(v)}" style="--dc:${col}">${esc(txt)}</button>`;
+  const pv = prioVals(S.lists.filter(l => { const g = groups().find(x => /^suples?$/i.test(x.name.trim())); return g ? lgOf(l.id) === g.id : !!faseInfo(l); }));
   const chipF = (v, txt, col) => `<button class="dch ${String(c.fase) === v ? 'on' : ''}" data-act="exf" data-k="fase" data-v="${v}" style="--dc:${col}">${esc(txt)}</button>`;
   const filtros = `<div class="exfl"><span>Dirección</span><div class="exfc">${chipD('', 'Todas', '#64748b')}${DIRS.map((x, i) => chipD(x, DIRSHORT[i], DIRCOL[i])).join('')}${chipD('__none', 'Sin dirección', '#94a3b8')}</div></div>
     <div class="exfl"><span>Fase</span><div class="exfc">${chipF('', 'Todas', '#64748b')}${FASES.map((f, i) => chipF(String(i), (i + 1) + ' · ' + f[0].replace(/^(Pendiente de|Resolución de)\s*/, '').slice(0, 26), f[2])).join('')}</div></div>
-    <div class="exfl"><span>Urgencia</span><div class="exfc">${chipU('', 'Todas', '#64748b')}${URGS.map(u => chipU(u[0], u[1], u[2])).join('')}</div></div>`;
+    <div class="exfl"><span>Urgencia</span><div class="exfc">${chipU('', 'Todas', '#64748b')}${URGS.map(u => chipU(u[0], u[1], u[2])).join('')}</div></div>
+    ${pv.length ? `<div class="exfl"><span>Prioridad</span><div class="exfc">${chipP('', 'Todas', '#64748b')}${pv.map(n => chipP(String(n), '⚑ ' + n, '#7c3aed')).join('')}${chipP('__none', 'Sin prioridad', '#94a3b8')}</div></div>` : ''}`;
 
   // Pipeline de fases (nº de listas por fase)
   const maxF = Math.max(1, ...FASES.map((_, i) => dB.su.filter(x => x.f.fase === i).length));
