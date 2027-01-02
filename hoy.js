@@ -224,7 +224,7 @@ function renderHome(m) {
 (() => {
   let sw = null, moved = false, open = null;
   const rem = () => S.settings.style === 'rem';
-  const close = () => { if (!open) return; const r = open; open = null; r.style.transform = ''; setTimeout(() => r.classList.remove('sw'), 220); };
+  const close = () => { if (!open) return; const r = open; open = null; r.style.transform = ''; setTimeout(() => r.classList.remove('swopen'), 220); };
   document.addEventListener('pointerdown', e => {
     if (!rem() || e.pointerType === 'mouse') return;
     const r = e.target.closest('#main .task[data-id]'); if (open && r !== open) close();
@@ -233,13 +233,13 @@ function renderHome(m) {
   });
   document.addEventListener('pointermove', e => {
     if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-    if (!sw.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) { sw.on = true; sw.r.classList.add('sw'); sw.r.style.transition = 'none'; } else { if (Math.abs(dy) > 10) sw = null; return; } }
+    if (!sw.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) { sw.on = true; sw.r.classList.add('swopen'); sw.r.style.transition = 'none'; } else { if (Math.abs(dy) > 10) sw = null; return; } }
     sw.dx = Math.max(-150, Math.min(0, sw.base + dx)); sw.r.style.transform = `translateX(${sw.dx}px)`;
   });
   const end = () => {
     if (!sw) return; const s = sw; sw = null; if (!s.on) return;
     moved = true; setTimeout(() => { moved = false; }, 350); s.r.style.transition = '';
-    if (s.dx < -70) { s.r.style.transform = 'translateX(-150px)'; open = s.r; } else { s.r.style.transform = ''; if (open === s.r) open = null; setTimeout(() => s.r.classList.remove('sw'), 220); }
+    if (s.dx < -70) { s.r.style.transform = 'translateX(-150px)'; open = s.r; } else { s.r.style.transform = ''; if (open === s.r) open = null; setTimeout(() => s.r.classList.remove('swopen'), 220); }
   };
   document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
   document.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
