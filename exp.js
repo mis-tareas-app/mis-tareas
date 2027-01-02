@@ -404,3 +404,10 @@ function xNext(o) {
   S.tasks.push(t); save(); ui.view = 'list:' + dest.id; ui.sel = t.id; render();
   toast('➡ Siguiente fase creada en «' + dest.name + '»: pon su ID, órgano y plazo');
 }
+
+/* ---- datos personales fuera de la app: en Google Calendar y Recordatorios de Apple los expedientes salen sin apellidos ni nombre (Ajustes) ---- */
+const extPriv = t => S.settings.privExp !== false && isExp(L(t.listId));
+function extTitle(t) {
+  if (!extPriv(t)) return t.title;
+  const x = expOf(t); return [x.id, x.nrec, x.proc, x.tipo].map(v => (v || '').trim()).filter(Boolean).join(' · ') || 'Expediente';
+}

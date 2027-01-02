@@ -29,6 +29,7 @@ function renderHoy(m) {
   setInterval(() => {
     const off = navigator.onLine === false, fail = /^(Sin conexi|Error al sincronizar)/.test(cloud?.status || '');
     bad = off || fail ? bad + 1 : 0;
+    if (/^Almacenamiento/.test(cloud?.lastErr || '')) { bar.textContent = '⚠ Este dispositivo no puede guardar tus cambios (' + String(cloud.lastErr).slice(0, 90) + '). Libera espacio o descarga una copia en Ajustes → «Descargar copia completa».'; bar.hidden = false; return; }
     if (!off && bad < 6) { bar.hidden = true; return; }   // un fallo suelto no avisa: hace falta que dure unos 15 s
     bar.textContent = off ? '⚠ Sin conexión: tus cambios se guardan en este dispositivo y se enviarán al volver la conexión.'
       : '⚠ No se pudo sincronizar con la nube (' + String(cloud.lastErr || 'error').slice(0, 90) + '). Se reintenta solo; tus cambios están a salvo en este dispositivo.';
@@ -55,13 +56,16 @@ function renderSync(m) {
     ${row('Último error', esc(cloud.lastErr || 'ninguno'), cloud.lastErr ? 'bad' : 'ok')}
     ${row('Cuenta', esc(cloud.me || '—'))}${row('Versión de la app', esc(ver))}
     ${row('Tareas / listas en este dispositivo', S.tasks.length + ' / ' + S.lists.length)}
-    <div class="xacts"><button class="pill" data-act="syncNow">↻ Reintentar ahora</button><button class="pill" data-act="syncReload">⟳ Actualizar la app (borra la caché y recarga)</button></div>
-    <p class="hint">«Actualizar la app» no borra tus datos: solo descarga de nuevo el programa. Si el móvil se queda con una versión vieja, es lo que arregla.</p></section></div>`;
+    <div class="xacts"><button class="pill" data-act="syncNow">↻ Reintentar ahora</button><button class="pill" data-act="syncReload">⟳ Actualizar la app (borra la caché y recarga)</button><button class="pill" data-act="syncFull">⇩ Forzar descarga completa</button></div>
+    <div id="stoInfo"></div>
+    <p class="hint">«Actualizar la app» no borra tus datos: solo descarga de nuevo el programa. Si el móvil se queda con una versión vieja, es lo que arregla. «Forzar descarga completa» vuelve a bajar todas las tareas de la nube (úsalo si ves algo distinto en otro dispositivo).</p></section></div>`;
+  navigator.storage?.estimate?.().then(e => { const el = m.querySelector('#stoInfo'); if (!el) return; const mb = n => (n / 1048576).toFixed(1) + ' MB'; el.innerHTML = row('Espacio usado por la app en este dispositivo', mb(e.usage || 0) + ' de ' + mb(e.quota || 0), (e.usage || 0) > (e.quota || 1) * 0.8 ? 'bad' : 'ok'); }).catch(() => { });
 }
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-act="syncNow"],[data-act="syncReload"],#syncwarn'); if (!b) return;
+  const b = e.target.closest('[data-act="syncNow"],[data-act="syncReload"],[data-act="syncFull"],#syncwarn'); if (!b) return;
   if (b.id === 'syncwarn') { ui.view = 'sync'; ui.sel = null; render(); return; }
-  if (b.dataset.act === 'syncNow') { toast('Sincronizando…'); await cloud.retryNow?.(); if (ui.view === 'sync') renderMain(); toast(/^Sincronizado/.test(cloud.status) ? '✓ Sincronizado' : 'Sigue sin sincronizar: ' + (cloud.lastErr || '')); }
+  if (b.dataset.act === 'syncFull') { toast('Descargando todo desde la nube…'); try { await cloud._test.pull(true); } catch (err) { toast('No se pudo: ' + (err.message || err)); return; } if (ui.view === 'sync') renderMain(); toast('✓ Descarga completa: ' + S.tasks.length + ' tareas'); }
+  else if (b.dataset.act === 'syncNow') { toast('Sincronizando…'); await cloud.retryNow?.(); if (ui.view === 'sync') renderMain(); toast(/^Sincronizado/.test(cloud.status) ? '✓ Sincronizado' : 'Sigue sin sincronizar: ' + (cloud.lastErr || '')); }
   else { if (cloud.pending?.() && !confirm('Hay ' + cloud.pending() + ' cambios sin enviar. Si actualizas ahora se envían antes de recargar. ¿Seguir?')) return; try { await cloud.retryNow?.(); } catch { } for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); location.reload(); }
 });
 

@@ -724,7 +724,7 @@ $('#listForm').addEventListener('submit', () => {
 
 /* ===== ajustes ===== */
 function openSettings() {
-  const s = S.settings; $('#sTheme').value = s.theme; $('#sStyle').value = s.style || ''; $('#sClient').value = gcid(); $('#sCal').value = s.calId; $('#sSync').checked = s.autoSync;
+  const s = S.settings; $('#sTheme').value = s.theme; $('#sStyle').value = s.style || ''; $('#sPriv').checked = s.privExp !== false; $('#sClient').value = gcid(); $('#sCal').value = s.calId; $('#sSync').checked = s.autoSync;
   const draw = () => swatches($('#sAccents'), COLORS.map(c => [c, c, c]), s.accent, ''); draw();
   $('#sAccents').onclick = e => { const b = e.target.closest('.sw'); if (b) { s.accent = b.dataset.val; save(); applyTheme(); draw(); } };
   const drawBg = () => swatches($('#sBgs'), BGS, s.appBg || 'none', 'bg'); drawBg();
@@ -733,6 +733,7 @@ function openSettings() {
   gStatus(); $('#setDlg').showModal();
 }
 $('#sStyle').onchange = e => { S.settings.style = e.target.value; save(); applyTheme(); };
+$('#sPriv').onchange = e => { S.settings.privExp = e.target.checked; save(); toast(e.target.checked ? 'Los expedientes saldrán sin nombres en Calendar y Recordatorios' : 'Los expedientes saldrán con nombres completos en Calendar y Recordatorios'); };
 $('#sBackup').onclick = () => {
   const d = { app: 'Mis Tareas', fecha: new Date().toISOString(), lists: S.lists, groups: S.groups, tasks: S.tasks };
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); a.download = 'mis-tareas-copia-' + today() + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -780,8 +781,9 @@ const calDay = t => (t.exp && t.exp.plazo) || t.due; // expedientes: el plazo l�
 function eventBody(t) {
   const d = calDay(t), pl = d !== t.due;
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const desc = [t.note, t.steps.length ? t.steps.map(s => (s.done ? '☑ ' : '☐ ') + s.t).join('\n') : '', t.assignees.length ? 'Personas: ' + t.assignees.map(a => nameOf(a.email)).join(', ') : '', `Lista: ${L(t.listId)?.name || ''}`].filter(Boolean).join('\n\n');
-  const ev = { summary: (t.done ? '✓ ' : '') + (pl ? '⏰ Plazo: ' : '') + t.title, description: desc, extendedProperties: { private: { todoId: t.id } } };
+  const pv = typeof extPriv === 'function' && extPriv(t);
+  const desc = pv ? `Lista: ${L(t.listId)?.name || ''}` : [t.note, t.steps.length ? t.steps.map(s => (s.done ? '☑ ' : '☐ ') + s.t).join('\n') : '', t.assignees.length ? 'Personas: ' + t.assignees.map(a => nameOf(a.email)).join(', ') : '', `Lista: ${L(t.listId)?.name || ''}`].filter(Boolean).join('\n\n');
+  const ev = { summary: (t.done ? '✓ ' : '') + (pl ? '⏰ Plazo: ' : '') + (pv ? extTitle(t) : t.title), description: desc, extendedProperties: { private: { todoId: t.id } } };
   if (t.time && !pl) { const s = new Date(`${t.due}T${t.time}:00`), e = new Date(s.getTime() + 30 * 60000); ev.start = { dateTime: `${t.due}T${t.time}:00`, timeZone: tz }; ev.end = { dateTime: localDT(e) + ':00', timeZone: tz }; }
   else { ev.start = { date: days(t) && !pl ? t.start : d }; ev.end = { date: addDays(d, 1) }; }
   return ev;
