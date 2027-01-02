@@ -15,7 +15,7 @@ function expTitle(t) {
   const x = expOf(t), nm = [(x.ape || '').trim().toUpperCase(), (x.nom || '').trim()].filter(Boolean).join(', ');
   return [(x.id || '').trim(), (x.nrec || '').trim(), nm, ...XT.map(k => (x[k] || '').trim())].filter(Boolean).join(' · ') || 'Nuevo expediente';
 }
-function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTitle(t); if (k === 'estado') xCloseWarn(t); if (k === 'proxima') t.exp.proxAt = today(); if (k === 'id' || k === 'nrec') { clearTimeout(expSet.tm); expSet.tm = setTimeout(() => xDupWarn(t, k), 1200); } }
+function expSet(t, k, v) { t.exp ||= { ...EXP0 }; t.exp[k] = v; t.title = expTitle(t); if (k === 'estado') xCloseWarn(t); if (k === 'proxima') t.exp.proxAt = today(); if (k === 'prev') setTimeout(() => { if (typeof renderDetail === 'function') renderDetail(); }, 0); if (k === 'id' || k === 'nrec') { clearTimeout(expSet.tm); expSet.tm = setTimeout(() => xDupWarn(t, k), 1200); } }
 function xCloseWarn(t) {
   const x = t.exp || {}; if (!['Sentencia', 'Archivado'].includes(x.estado)) return;
   const f = [!x.sentido && 'Sentido de la resolución', !x.actserv && 'Actuación del servicio'].filter(Boolean);
@@ -31,15 +31,15 @@ function expForm(t) {
     if (ty === 'date') return `<label class="xl">${lb}<input type="date" data-f="x_${k}" value="${esc(x[k] || '')}"></label>`;
     const dl = ['proc', 'tipo', 'organo', 'actserv'].includes(k); return `<label class="xl">${lb}<input type="text" data-f="x_${k}" value="${esc(x[k] || '')}" ${dl ? `list="xs_${k}" autocomplete="off"` : ''}></label>${dl ? `<datalist id="xs_${k}">${sug(k).map(a => `<option value="${esc(a)}">`).join('')}</datalist>` : ''}`; };
   const fx = Object.fromEntries(XF.map(a => [a[0], a]));
-  const fld = k => k === '@start' ? `<label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>` : k === '@due' ? `<label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>` : f(fx[k]);
-  const G = [['ident', '🪪 Identificación', ['id', 'nrec', 'ape', 'nom']], ['proc', '⚖️ Procedimiento', ['proc', 'tipo', 'asunto', 'organo', 'estado']], ['fech', '📅 Plazos y fechas', ['notif', 'plazo', 'vista', '@start', '@due', 'proxima']], ['res', '📌 Resolución y seguimiento', ['sentido', 'actserv', 'carpeta']]];
+  const fld = k => k === '@start' ? `<label class="xl">Fecha de entrada<input type="date" data-f="start" value="${esc(t.start || '')}"></label>` : k === '@due' ? `<label class="xl">Fecha de salida<input type="date" data-f="due" value="${esc(t.due || '')}"></label>` : k === '@prev' ? xPrevSel(t) : f(fx[k]);
+  const G = [['ident', '🪪 Identificación', ['id', 'nrec', 'ape', 'nom']], ['proc', '⚖️ Procedimiento', ['@prev', 'proc', 'tipo', 'asunto', 'organo', 'estado']], ['fech', '📅 Plazos y fechas', ['notif', 'plazo', 'vista', '@start', '@due', 'proxima']], ['res', '📌 Resolución y seguimiento', ['sentido', 'actserv', 'carpeta']]];
   const shut = xShut();
   const sec = ([id, lb, ks]) => `<details class="xsec" data-sec="${id}" ${shut.includes(id) ? '' : 'open'}><summary>${lb}</summary><div class="xgrid">${ks.map(fld).join('')}</div></details>`;
   return `<div class="dsec xf"><div class="xfh">📁 Expediente</div>
     ${G.map(sec).join('')}
     <div class="xgrid"><label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
-    ${xTimeline(t)}${xLog(t)}${xLinked(t)}${xHist(t)}
-    <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button><button class="pill" data-act="expDoc" data-k="alegaciones" data-id="${t.id}">📝 Word: Alegaciones</button><button class="pill" data-act="expDoc" data-k="remision" data-id="${t.id}">📝 Word: Remisión</button><button class="pill" data-act="expDoc" data-k="informe" data-id="${t.id}">📝 Word: Informe</button><button class="pill" data-act="expCompleto" data-id="${t.id}">📦 Expediente completo (Word)</button></div></div>`;
+    ${xTimeline(t)}${xChain(t)}${xLog(t)}${xLinked(t)}${xHist(t)}
+    <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expNext" data-id="${t.id}">➡ Crear siguiente fase</button><button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button><button class="pill" data-act="expDoc" data-k="alegaciones" data-id="${t.id}">📝 Word: Alegaciones</button><button class="pill" data-act="expDoc" data-k="remision" data-id="${t.id}">📝 Word: Remisión</button><button class="pill" data-act="expDoc" data-k="informe" data-id="${t.id}">📝 Word: Informe</button><button class="pill" data-act="expCompleto" data-id="${t.id}">📦 Expediente completo (Word)</button></div></div>`;
 }
 const xShut = () => { try { return JSON.parse(localStorage.getItem('mt_xsec') || '[]'); } catch { return []; } };
 document.addEventListener('toggle', e => {
@@ -106,7 +106,7 @@ document.addEventListener('change', e => {
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="expDoc"],[data-act="expCompleto"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
+  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expNext"],[data-act="expFicha"],[data-act="expDoc"],[data-act="expCompleto"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'expNew' && matchMedia('(max-width:700px)').matches) return xQuick(b.dataset.l);
   if (a === 'expNew') {
@@ -130,6 +130,7 @@ document.addEventListener('click', e => {
   else if (a === 'xlogDel') { const t = T(b.dataset.id); if (!t?.exp?.log) return; t.exp.log.splice(+b.dataset.i, 1); save(); renderDetail(); }
   else if (a === 'xbclr') { xs().sel = []; renderMain(); }
   else if (a === 'xbdone') { const ts = xs().sel.map(T).filter(t => t && !t.done); ts.forEach(toggleDone); xs().sel = []; toast('✓ ' + ts.length + ' completados'); renderMain(); }
+  else if (a === 'expNext') xNext(T(b.dataset.id));
   else if (a === 'expFicha') xFicha(T(b.dataset.id));
   else if (a === 'expDoc') xDoc(T(b.dataset.id), b.dataset.k);
   else if (a === 'expCompleto') xCompleto(T(b.dataset.id));
@@ -372,4 +373,34 @@ function xInforme(mail) {
   if (mail) { if (!cloud.me) return toast('Necesitas iniciar sesión'); return sendMail(cloud.me, 'Informe de expedientes · ' + fmtDate(d.t0), L1.join('\n')); }
   const w = window.open('', '_blank'); if (!w) return toast('El navegador bloqueó la ventana: permite ventanas emergentes');
   w.document.write('<!doctype html><meta charset="utf-8"><title>Informe de expedientes</title><style>body{font:14px/1.5 system-ui,sans-serif;margin:18mm;color:#111}pre{white-space:pre-wrap;font:inherit}</style><pre>' + esc(L1.join('\n')) + '</pre>'); w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 300);
+}
+
+/* ---- cadena del asunto: reclamación → recurso administrativo → recurso judicial (campo exp.prev = id de la tarea anterior) ---- */
+function xPrevSel(t) {
+  const x = expOf(t), desc = new Set(), walk = id => { expTasks().filter(o => expOf(o).prev === id).forEach(o => { if (!desc.has(o.id)) { desc.add(o.id); walk(o.id); } }); }; walk(t.id);
+  const ape = (x.ape || '').trim().toLowerCase(), same = o => ape && (expOf(o).ape || '').trim().toLowerCase() === ape ? 1 : 0;
+  const c = expTasks().filter(o => o.id !== t.id && !desc.has(o.id)).sort((a, b) => same(b) - same(a) || a.title.localeCompare(b.title, 'es'));
+  return `<label class="xl xw">Viene de (expediente anterior del mismo asunto)<select data-f="x_prev"><option value=""></option>${c.map(o => `<option value="${o.id}" ${x.prev === o.id ? 'selected' : ''}>${esc((L(o.listId)?.name || '') + ' · ' + o.title.slice(0, 80))}</option>`).join('')}</select></label>`;
+}
+function xChain(t) {
+  const byPrev = {}; expTasks().forEach(o => { const p = expOf(o).prev; if (p) (byPrev[p] ||= []).push(o); });
+  let root = t; const seen = new Set([t.id]);
+  while (expOf(root).prev) { const p = T(expOf(root).prev); if (!p || seen.has(p.id)) break; seen.add(p.id); root = p; }
+  const out = [], vis = new Set(), walk = (o, d) => { if (vis.has(o.id)) return; vis.add(o.id); out.push([o, d]); (byPrev[o.id] || []).sort((a, b) => (a.start || '').localeCompare(b.start || '')).forEach(c => walk(c, d + 1)); };
+  walk(root, 0); if (out.length < 2) return '';
+  return `<div class="xtl"><div class="xfh">⛓ Cadena del asunto (${out.length})</div>${out.map(([o, d]) => { const e = expOf(o); return `<div class="xpl ${o.id === t.id ? 'cur' : ''}" style="margin-left:${d * 14}px" data-act="gOpen" data-l="${o.listId}" data-id="${o.id}"><b>${esc(e.estado || '—')}${e.sentido ? ' · ' + esc(e.sentido) : ''}</b><span>${esc(L(o.listId)?.name || '')}${e.plazo && !o.done ? ' · plazo ' + fmtDate(e.plazo) : ''}</span><em>${esc(o.title)}</em></div>`; }).join('')}</div>`;
+}
+function xNext(o) {
+  if (!o) return;
+  const ls = S.lists.filter(l => isExp(l) && l.id !== o.listId); if (!ls.length) { toast('No hay otra lista de expedientes'); return; }
+  const cur = L(o.listId)?.name || '', nx = /reclama/i.test(cur) ? /recursos adm|administrativ/i : /recursos adm|administrativ/i.test(cur) ? /judicial/i : null;
+  let dest = nx && ls.find(l => nx.test(l.name));
+  if (!dest || !confirm(`¿Crear la siguiente fase en «${dest.name}»?\n\nAceptar = sí. Cancelar = elegir otra lista.`)) {
+    dest = ls[(+prompt('¿En qué lista? Escribe el número:\n' + ls.map((l, i) => `${i + 1}. ${l.name}`).join('\n'), '1')) - 1]; if (!dest) return;
+  }
+  const x = expOf(o), t = baseTask({ listId: dest.id, title: '', start: today() });
+  t.exp = { ...EXP0, ape: x.ape, nom: x.nom, asunto: x.asunto, carpeta: x.carpeta, prev: o.id }; t.title = expTitle(t);
+  if (x.estado !== 'Archivado' && confirm('¿Pasar el expediente anterior a «Archivado»?')) expSet(o, 'estado', 'Archivado');
+  S.tasks.push(t); save(); ui.view = 'list:' + dest.id; ui.sel = t.id; render();
+  toast('➡ Siguiente fase creada en «' + dest.name + '»: pon su ID, órgano y plazo');
 }

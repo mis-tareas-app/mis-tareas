@@ -876,3 +876,4 @@ html[data-style=rem] .addbox .plus{color:var(--lc);font-size:22px}
 /* Recordatorios en el calendario: borde discontinuo naranja, sin relleno (distinto de tareas y eventos de Google) */
 .cchip.rem,.tgev.rem{background:transparent!important;box-shadow:none!important;border:1.5px dashed #ff9500!important;border-radius:6px!important;color:var(--fg)}
 .cchip.rem .tk,.tgev.rem .tk{font-style:normal}
+.xpl.cur{outline:2px solid var(--accent);outline-offset:-2px}
