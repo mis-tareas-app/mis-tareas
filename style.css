@@ -874,5 +874,5 @@ html[data-style=rem] .addbox{order:9;position:sticky;bottom:0;z-index:5;margin-t
 html[data-style=rem] .addbox .plus{color:var(--lc);font-size:22px}
 @media (max-width:700px){ html[data-style=rem] .addbox{bottom:calc(56px + env(safe-area-inset-bottom))} html[data-style=rem] .addbox #addDue,html[data-style=rem] .addbox .sb{display:none} }
 /* Recordatorios en el calendario: borde discontinuo naranja, sin relleno (distinto de tareas y eventos de Google) */
-.cchip.rem,.tgev.rem{background:transparent!important;box-shadow:none!important;border:1.5px dashed #ff9500;color:var(--fg)}
+.cchip.rem,.tgev.rem{background:transparent!important;box-shadow:none!important;border:1.5px dashed #ff9500!important;border-radius:6px!important;color:var(--fg)}
 .cchip.rem .tk,.tgev.rem .tk{font-style:normal}
