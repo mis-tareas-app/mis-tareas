@@ -72,7 +72,7 @@ document.addEventListener('click', async e => {
   document.body.appendChild(nb);
   nb.addEventListener('click', e => { const b = e.target.closest('[data-bn]'); if (!b) return; const k = b.dataset.bn;
     if (k === 'hoy') { ui.view = 'hoy'; ui.sel = null; document.body.classList.remove('side'); render(); }
-    else if (k === 'listas') document.body.classList.toggle('side');
+    else if (k === 'listas') { if (S.settings.style === 'rem') { ui.view = 'home'; ui.sel = null; document.body.classList.remove('side'); render(); } else document.body.classList.toggle('side'); }
     else if (k === 'buscar') { document.body.classList.add('side'); document.body.classList.remove('noside'); setTimeout(() => { $('#q')?.focus(); }, 80); }
     else { const l = L((ui.view || '').replace('list:', '')); if (l && typeof isExp === 'function' && isExp(l)) { document.querySelector('[data-act="expNew"]')?.click(); } else { if (!$('#addIn')) { ui.view = 'myday'; ui.sel = null; render(); } setTimeout(() => $('#addIn')?.focus(), 60); } } });
 })();
@@ -82,7 +82,7 @@ document.addEventListener('click', async e => {
   if (!/[?&]selftest=1/.test(location.search)) return;
   const run = () => {
     const res = [], keep = { view: ui.view, sel: ui.sel }, t = (n, f) => { try { const r = f(); res.push([n, r !== false, r === false ? 'falso' : '']); } catch (e) { res.push([n, false, String(e).slice(0, 80)]); } };
-    const views = ['myday', 'important', 'urgent', 'planned', 'week', 'waiting', 'all', 'hoy', 'exec', 'hist', 'gantt', 'dash', 'cal', 'sync'];
+    const views = ['myday', 'important', 'urgent', 'planned', 'week', 'waiting', 'all', 'hoy', 'exec', 'hist', 'gantt', 'dash', 'cal', 'sync', 'home'];
     views.forEach(v => t('vista ' + v, () => { ui.view = v; ui.sel = null; render(); return document.querySelector('#main').innerText.length > 20; }));
     S.lists.filter(l => typeof isExp === 'function' && isExp(l)).forEach(l => t('lista exp ' + l.name, () => { ui.view = 'list:' + l.id; render(); return !!document.querySelector('.xtb'); }));
     t('título expediente', () => expTitle({ listId: S.lists[0].id, exp: { ...EXP0, id: 'X', ape: 'a', nom: 'b', asunto: 'c' } }) === 'X · A, b · c');
@@ -205,3 +205,42 @@ function renderHelp(m) {
     'Si la sincronización falla, toca el estado del menú: verás el último error y el botón Reintentar o Actualizar la app.'])}
   </div></div>`;
 }
+
+/* ===== Estilo «Recordatorios de Apple»: pantalla de inicio de listas y deslizar tareas ===== */
+const REMT = [['myday', 'Hoy', '#007aff', '☀️'], ['planned', 'Programados', '#ff3b30', '🗓️'], ['all', 'Todos', '#636366', '🗂️'], ['important', 'Marcados', '#ff9500', '🚩'], ['urgent', 'Urgente', '#af52de', '🚨'], ['waiting', 'En espera', '#34c759', '⏸']];
+const REMC = Object.fromEntries(REMT.map(x => [x[0], x[2]])); REMC.week = '#ff3b30'; REMC.mine = '#5856d6';
+function renderHome(m) {
+  m.dataset.bg = 'none'; m.style.background = '';
+  const lrow = l => `<button class="hl" data-act="view" data-v="list:${l.id}" style="--lc:${esc(l.color || '#007aff')}"><span class="hdot">${esc(l.emoji || '☰')}</span><span class="hnm">${esc(l.name)}</span><span class="hct">${count('list:' + l.id) || ''}</span></button>`;
+  const gs = groups(), lone = S.lists.filter(l => !gs.some(g => g.id === lgOf(l.id)));
+  const grp = gs.map(g => { const ls = S.lists.filter(l => lgOf(l.id) === g.id); if (!ls.length) return ''; const n = ls.reduce((a, l) => a + count('list:' + l.id), 0); return `<details class="hgr"><summary><span>${esc(g.name)}</span><span class="hct">${n || ''}</span></summary><div class="hlists">${ls.map(lrow).join('')}</div></details>`; }).join('');
+  const mr = (act, v, ic, nm) => `<button class="hl hm" data-act="${act}" ${v ? `data-v="${v}"` : ''} style="--lc:#8e8e93"><span class="hdot">${ic}</span><span class="hnm">${nm}</span></button>`;
+  const mas = [mr('view', 'hoy', '🎯', 'Hoy (resumen)'), mr('view', 'dash', '📊', 'Panel e informes'), mr('view', 'cal', '📅', 'Calendario'), mr('view', 'exec', '🏛', 'Dashboard ejecutivo'), mr('view', 'fases', '🧭', 'Fases de supletorias'), mr('view', 'suples', '📋', 'Suples'), cloud.on ? mr('view', 'hist', '🕘', 'Historial de cambios') : '', mr('view', 'trash', '🗑', 'Papelera'), mr('view', 'help', '❓', 'Ayuda'), mr('templates', '', '📄', 'Plantillas'), mr('settings', '', '⚙️', 'Ajustes y Google Calendar'), mr('newList', '', '＋', 'Nueva lista'), mr('menuFull', '', '☰', 'Menú completo')].join('');
+  m.innerHTML = `<div class="mhead"><button class="burger" data-act="menuFull">☰</button><h1>Listas</h1></div>
+    <div class="scroll home" id="scroll"><div class="htiles">${REMT.map(([v, n, c, i]) => `<button class="htile" data-act="view" data-v="${v}" style="--tc:${c}"><span class="hic">${i}</span><b>${count(v) || 0}</b><span class="hn">${n}</span></button>`).join('')}</div>
+    <div class="hgt">Mis listas</div>${lone.length ? `<div class="hlists">${lone.map(lrow).join('')}</div>` : ''}${grp}
+    <div class="hgt">Más</div><div class="hlists">${mas}</div></div>`;
+}
+(() => {
+  let sw = null, moved = false, open = null;
+  const rem = () => S.settings.style === 'rem';
+  const close = () => { if (!open) return; const r = open; open = null; r.style.transform = ''; setTimeout(() => r.classList.remove('sw'), 220); };
+  document.addEventListener('pointerdown', e => {
+    if (!rem() || e.pointerType === 'mouse') return;
+    const r = e.target.closest('#main .task[data-id]'); if (open && r !== open) close();
+    if (!r || e.target.closest('.swa')) return;
+    sw = { r, x: e.clientX, y: e.clientY, base: r === open ? -150 : 0, dx: 0, on: false };
+  });
+  document.addEventListener('pointermove', e => {
+    if (!sw) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    if (!sw.on) { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.5) { sw.on = true; sw.r.classList.add('sw'); sw.r.style.transition = 'none'; } else { if (Math.abs(dy) > 10) sw = null; return; } }
+    sw.dx = Math.max(-150, Math.min(0, sw.base + dx)); sw.r.style.transform = `translateX(${sw.dx}px)`;
+  });
+  const end = () => {
+    if (!sw) return; const s = sw; sw = null; if (!s.on) return;
+    moved = true; setTimeout(() => { moved = false; }, 350); s.r.style.transition = '';
+    if (s.dx < -70) { s.r.style.transform = 'translateX(-150px)'; open = s.r; } else { s.r.style.transform = ''; if (open === s.r) open = null; setTimeout(() => s.r.classList.remove('sw'), 220); }
+  };
+  document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+  document.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+})();

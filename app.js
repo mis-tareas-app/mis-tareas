@@ -156,6 +156,7 @@ function searchTerms(s) {   // "nrec:437 ape:garcia texto" → filtros por campo
 function viewTitle(v) {
   if (v === 'sync') return 'Estado de la sincronización';
   if (v === 'hoy') return 'Hoy';
+  if (v === 'home') return 'Listas';
   if (v === 'trash') return 'Papelera';
   if (v === 'help') return 'Ayuda';
   if (v === 'exec') return 'Dashboard ejecutivo';
@@ -344,15 +345,16 @@ function metaOf(t, showList) {
 }
 function row(t, drag) {
   const showList = !ui.view.startsWith('list:');
-  return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''}" data-id="${t.id}" ${drag ? 'draggable="true"' : 'draggable="true"'}>
+  return `<div class="task ${t.done ? 'done' : ''} ${ui.sel === t.id ? 'sel' : ''} ${ui.pop === t.id ? 'pop' : ''}" data-id="${t.id}" style="--lc:${esc(L(t.listId)?.color || '#8e8e93')}" ${drag ? 'draggable="true"' : 'draggable="true"'}>
     ${ui.selMode ? `<input type="checkbox" class="bsel" data-bsel="${t.id}" ${(ui.selIds || []).includes(t.id) ? 'checked' : ''} aria-label="Seleccionar">` : ''}<button class="chk" data-act="toggle" aria-label="Completar">✓</button>
-    <div class="tmain" data-act="open"><div class="ttitle">${esc(t.title)}</div><div class="tmeta">${metaOf(t, showList)}</div>${!t.done ? `<div class="tprog">${bar(prog(t).pct)}<span>${prog(t).pct}%</span></div>` : ''}</div>
+    <div class="tmain" data-act="open"><div class="ttitle">${esc(t.title)}</div>${t.note ? `<div class="tnote">${esc(t.note.replace(/\s+/g, ' ').slice(0, 110))}</div>` : ''}<div class="tmeta">${metaOf(t, showList)}</div>${!t.done ? `<div class="tprog">${bar(prog(t).pct)}<span>${prog(t).pct}%</span></div>` : ''}</div>
     ${t.assignees.length ? `<span class="avs">${t.assignees.slice(0, 3).map(a => avatar(a.email, a.done ? 'ok' : '') ).join('')}${t.assignees.length > 3 ? `<span class="av more">+${t.assignees.length - 3}</span>` : ''}</span>` : ''}
-    <button class="star ${t.important ? 'on' : ''}" data-act="star" aria-label="Importante">${t.important ? '★' : '☆'}</button></div>`;
+    <button class="star ${t.important ? 'on' : ''}" data-act="star" aria-label="Importante">${t.important ? '★' : '☆'}</button><div class="swa"><button class="swb fl" data-act="star">🚩</button><button class="swb dl" data-act="swDel">🗑</button></div></div>`;
 }
 function renderMain() {
   const v = ui.view, list = v.startsWith('list:') ? L(v.slice(5)) : null, m = $('#main');
   applyBg(m, list ? dirBg(list.dir) : S.settings.appBg);
+  m.style.setProperty('--lc', list ? (list.color || '#007aff') : (window.REMC?.[v] || '#007aff'));
   if (v === 'dash') return renderDash(m);
   if (v === 'cal') return renderCal(m);
   if (v === 'fases') return renderFases(m);
@@ -360,6 +362,7 @@ function renderMain() {
   if (v === 'hoy') return renderHoy(m);
   if (v === 'trash') return renderTrash(m);
   if (v === 'help') return renderHelp(m);
+  if (v === 'home') return renderHome(m);
   if (v === 'exec') return renderExec(m);
   if (v === 'hist') return renderHist(m);
   if (v === 'gantt') return renderGantt(m);
@@ -408,7 +411,7 @@ function renderMain() {
   const canAdd = !v.startsWith('q:');
   m.innerHTML = `<div class="mhead"><button class="burger" data-act="burger">☰</button><h1>${list ? esc((list.emoji || '') + ' ' + list.name) : esc(viewTitle(v))}${sub}</h1>${tools}</div>
     ${fltBar(v)}${urgBar(v)}
-    ${canAdd ? `<div class="addbox"><span class="plus">＋</span><input type="text" id="addIn" placeholder="Añadir una tarea" autocomplete="off"><input type="date" id="addDue" value="${ui.newDue}" title="Fecha de vencimiento"><button class="sb" data-act="templates" title="Usar plantilla">📄</button><button class="sb" data-act="mailImport" title="Importar correo (.eml / .msg) o archivos">✉️</button><button class="sb ${ui.newStar ? 'on' : ''}" data-act="newStar" title="Importante">${ui.newStar ? '★' : '☆'}</button></div>` : ''}
+    ${canAdd ? `<div class="addbox"><span class="plus">＋</span><input type="text" id="addIn" placeholder="${S.settings.style === 'rem' ? 'Nuevo recordatorio' : 'Añadir una tarea'}" autocomplete="off"><input type="date" id="addDue" value="${ui.newDue}" title="Fecha de vencimiento"><button class="sb" data-act="templates" title="Usar plantilla">📄</button><button class="sb" data-act="mailImport" title="Importar correo (.eml / .msg) o archivos">✉️</button><button class="sb ${ui.newStar ? 'on' : ''}" data-act="newStar" title="Importante">${ui.newStar ? '★' : '☆'}</button></div>` : ''}
     <div class="scroll" id="scroll">${sugg}${body}${doneSec}</div>`;
 }
 function progBlock(t) {
@@ -516,9 +519,11 @@ document.addEventListener('click', async e => {
     case 'phOpen': { const lid = ui.view.slice(5), k = lid + ':' + b.dataset.i, cur = (ui.phOpen ||= {})[k] ?? (+b.dataset.i === faseInfo(L(lid)).fase); ui.phOpen[k] = !cur; renderMain(); break; }
     case 'phGo': { (ui.phOpen ||= {})[ui.view.slice(5) + ':' + b.dataset.i] = true; renderMain(); document.getElementById('ph' + b.dataset.i)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
     case 'view': ui.view = b.dataset.v; ui.sel = null; ui.menu = null; ui.sugg = false; ui.q = ''; document.body.classList.remove('side'); render(); break;
-    case 'burger': if (innerWidth > 860) { document.body.classList.remove('noside'); localStorage.removeItem('todo.noside'); } else document.body.classList.add('side'); break;
+    case 'burger': if (innerWidth > 860) { document.body.classList.remove('noside'); localStorage.removeItem('todo.noside'); } else if (S.settings.style === 'rem' && innerWidth <= 700) { ui.view = 'home'; ui.sel = null; render(); } else document.body.classList.add('side'); break;
+    case 'menuFull': document.body.classList.add('side'); break;
     case 'sideHide': document.body.classList.add('noside'); localStorage.setItem('todo.noside', '1'); break;
-    case 'toggle': e.stopPropagation(); toggleDone(t); break;
+    case 'toggle': e.stopPropagation(); ui.pop = t.id; toggleDone(t); setTimeout(() => { ui.pop = null; }, 600); break;
+    case 'swDel': e.stopPropagation(); delTask(t); break;
     case 'urgSet': { const u = +b.dataset.u; if (!sel) break; if (u) sel.urg = u; else delete sel.urg; save(); render(); break; }
     case 'tagsToggle': ui.tagsOpen = !ui.tagsOpen; localStorage.setItem('todo.tagsopen', ui.tagsOpen ? '1' : '0'); renderSide(); break;
     case 'star': e.stopPropagation(); t.important = !t.important; save(); render(); break;
