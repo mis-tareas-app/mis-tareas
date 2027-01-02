@@ -115,7 +115,7 @@ const WIDGETS = {
 };
 
 function renderDash(m) {
-  m.dataset.bg = 'none';
+  m.dataset.bg = 'none'; m.style.background = '';
   const d = dashCfg(), ts = dashTasks(), f = d.filters, W = DASH_W(), open = ui.dashCfg;
   const sel = (key, val, opts) => `<select data-dc="${key}">${opts.map(o => `<option value="${esc(o[0])}" ${String(val) === String(o[0]) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   const cfg = open ? `<div class="dashcfg noprint">
