@@ -845,13 +845,13 @@ html[data-style=calm] .fflt{padding:4px 16px 10px}
 .hl .hdot{width:30px;height:30px;border-radius:50%;background:var(--lc);display:grid;place-items:center;font-size:15px;flex:none}
 .hl .hnm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hct{color:var(--mut);font-size:17px}
-.hgr summary{display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin:6px 2px 8px;cursor:pointer;list-style:none}
+.hgr summary{color:var(--fg);display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:700;margin:6px 2px 8px;cursor:pointer;list-style:none}
 .hgr summary::-webkit-details-marker{display:none}
 .hgr summary::before{content:'▸';margin-right:6px;color:var(--mut)}.hgr[open] summary::before{content:'▾'}
 .hgr summary>span:first-child{flex:1}
 
 html[data-style=rem] #main{--lc:#007aff}
-html[data-style=rem] .mhead h1{color:var(--lc)}
+html[data-style=rem] .mhead h1{color:color-mix(in srgb,var(--lc) 70%,var(--fg))}
 html[data-style=rem] .mhead h1 .sub{color:var(--mut)}
 html[data-style=rem] .scroll{overflow-x:clip}
 html[data-style=rem] #main .task{position:relative;touch-action:pan-y;transition:transform .2s,background .15s}
@@ -863,7 +863,7 @@ html[data-style=rem] .task.pop .chk{animation:chkpop .3s}
 html[data-style=rem] .tnote{display:block;font-size:14px;color:#8e8e93;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 html[data-style=rem] .tmeta{gap:1px 9px;filter:none;max-height:2.7em;overflow:hidden;margin-top:2px}
 html[data-style=rem] .tmeta>span:not([class]){display:none}
-html[data-style=rem] .tmeta .lchip{border:0;background:none;padding:0;font-size:13px;font-weight:600;color:var(--lc);max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-style=rem] .tmeta .lchip{border:0;background:none;padding:0;font-size:13px;font-weight:600;color:color-mix(in srgb,var(--lc) 65%,var(--fg));max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-style=rem] .tmeta .dirc,html[data-style=rem] .tmeta .tg,html[data-style=rem] .tmeta .waitc{background:none;border:0;padding:0;color:#8e8e93;font-weight:400;font-size:13px;line-height:inherit}
 html[data-style=rem] .tmeta .over{color:#ff3b30}
 html[data-style=rem] .swa{display:flex;position:absolute;left:100%;top:0;bottom:0;width:150px;visibility:hidden}
@@ -872,4 +872,4 @@ html[data-style=rem] .task.sw .swa{visibility:visible}
 .swb.fl{background:#ff9500}.swb.dl{background:#ff3b30}
 html[data-style=rem] .addbox{order:9;position:sticky;bottom:0;z-index:5;margin-top:0;margin-bottom:0;border-radius:0;background:var(--bg);border-top:1px solid var(--line);padding:8px 16px}
 html[data-style=rem] .addbox .plus{color:var(--lc);font-size:22px}
-@media (max-width:700px){ html[data-style=rem] .addbox{bottom:calc(56px + env(safe-area-inset-bottom))} }
+@media (max-width:700px){ html[data-style=rem] .addbox{bottom:calc(56px + env(safe-area-inset-bottom))} html[data-style=rem] .addbox #addDue,html[data-style=rem] .addbox .sb{display:none} }
