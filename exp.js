@@ -39,7 +39,7 @@ function expForm(t) {
     ${G.map(sec).join('')}
     <div class="xgrid"><label class="xl xw">Observaciones<textarea data-f="note" rows="3">${esc(t.note)}</textarea></label></div>
     ${xTimeline(t)}${xLog(t)}${xLinked(t)}${xHist(t)}
-    <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button></div></div>`;
+    <div class="xacts">${/^https?:\/\//i.test(x.carpeta || '') ? `<a class="pill" href="${esc(x.carpeta)}" target="_blank" rel="noopener">📂 Abrir carpeta</a>` : ''}<button class="pill" data-act="expDup" data-id="${t.id}">⧉ Duplicar expediente</button><button class="pill" data-act="expFicha" data-id="${t.id}">🖨 Ficha PDF</button><button class="pill" data-act="expDoc" data-k="alegaciones" data-id="${t.id}">📝 Word: Alegaciones</button><button class="pill" data-act="expDoc" data-k="remision" data-id="${t.id}">📝 Word: Remisión</button><button class="pill" data-act="expDoc" data-k="informe" data-id="${t.id}">📝 Word: Informe</button></div></div>`;
 }
 const xShut = () => { try { return JSON.parse(localStorage.getItem('mt_xsec') || '[]'); } catch { return []; } };
 document.addEventListener('toggle', e => {
@@ -106,7 +106,7 @@ document.addEventListener('change', e => {
   else if (t0.dataset?.xi) { const t = T(t0.dataset.id); if (!t) return; expSet(t, t0.dataset.xi, t0.value); save(); xRerender(); }
 });
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
+  const b = e.target.closest('[data-act="expNew"],[data-act="xsort"],[data-act="xcsv"],[data-act="xprint"],[data-act="expDup"],[data-act="expFicha"],[data-act="expDoc"],[data-act="xics"],[data-act="xinf"],[data-act="xinfmail"],[data-act="xhist"],[data-act="xempty"],[data-act="ximp"],[data-act="xbdone"],[data-act="xbclr"],[data-act="xvsave"],[data-act="xvdel"],[data-act="xlogAdd"],[data-act="xlogDel"]'); if (!b) return;
   const a = b.dataset.act;
   if (a === 'expNew' && matchMedia('(max-width:700px)').matches) return xQuick(b.dataset.l);
   if (a === 'expNew') {
@@ -131,6 +131,7 @@ document.addEventListener('click', e => {
   else if (a === 'xbclr') { xs().sel = []; renderMain(); }
   else if (a === 'xbdone') { const ts = xs().sel.map(T).filter(t => t && !t.done); ts.forEach(toggleDone); xs().sel = []; toast('✓ ' + ts.length + ' completados'); renderMain(); }
   else if (a === 'expFicha') xFicha(T(b.dataset.id));
+  else if (a === 'expDoc') xDoc(T(b.dataset.id), b.dataset.k);
   else if (a === 'xics') xIcs();
   else if (a === 'xinf') xInforme(false);
   else if (a === 'xinfmail') xInforme(true);
@@ -250,6 +251,27 @@ function xFicha(t) {
 ${(t.note || '').trim() ? `<h2>Observaciones</h2><pre>${esc(t.note)}</pre>` : ''}
 ${log.length ? `<h2>Actuaciones</h2><table>${log.map(l => `<tr><td>${esc(dt(l.d))}</td><td>${esc(l.t)}</td></tr>`).join('')}</table>` : ''}`);
   w.document.close(); setTimeout(() => { w.focus(); w.print(); }, 300);
+}
+
+/* ---- escritos en Word (esqueletos con los datos del expediente; lo que falta sale resaltado entre corchetes) ---- */
+function xDoc(t, kind) {
+  if (!t) return; const x = expOf(t), dt = v => v ? fmtDate(v) : '';
+  const f = (v, ph) => (v || '').toString().trim() ? esc(v) : `<span style="background:#ffff00">[${esc(ph)}]</span>`;
+  const ph = txt => `<span style="background:#ffff00">[${esc(txt)}]</span>`;
+  const quien = [x.nom, x.ape].filter(v => (v || '').trim()).join(' ');
+  const hoy = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+  const ref = `<p><b>Referencia:</b> ${f(x.id, 'ID')}${x.nrec ? ' · <b>Nº recurso:</b> ' + esc(x.nrec) : ''}<br><b>Interesado/a:</b> ${f(quien, 'nombre y apellidos')}<br><b>Procedimiento:</b> ${f([x.proc, x.tipo].filter(Boolean).join(' · '), 'procedimiento')}<br><b>Asunto:</b> ${f(x.asunto, 'asunto')}${x.notif ? '<br><b>Fecha de notificación:</b> ' + dt(x.notif) : ''}${x.plazo ? '<br><b>Plazo límite:</b> ' + dt(x.plazo) : ''}</p>`;
+  const cierre = `<p>En ${ph('lugar')}, a ${hoy}.</p><p>${ph('Cargo')}<br><br><br>${ph('Nombre y firma')}</p>`;
+  const DOCS = {
+    alegaciones: ['Alegaciones', `<p style="text-align:right"><b>A ${f(x.organo, 'órgano destinatario')}</b></p>${ref}<h2>ALEGACIONES</h2><p><b>PRIMERA.-</b> ${ph('exponer los hechos')}</p><p><b>SEGUNDA.-</b> ${ph('fundamentos')}</p><p><b>SOLICITA:</b> ${ph('petición')}</p>${cierre}`],
+    remision: ['Remisión de expediente', `<p style="text-align:right"><b>A ${f(x.organo, 'órgano destinatario')}</b></p>${ref}<h2>REMISIÓN DE EXPEDIENTE ADMINISTRATIVO</h2><p>En relación con el procedimiento de referencia, se remite el expediente administrativo correspondiente, integrado por los siguientes documentos:</p><ol><li>${ph('documento')}</li><li>${ph('documento')}</li><li>${ph('documento')}</li></ol>${cierre}`],
+    informe: ['Informe del servicio', `${ref}<h2>INFORME DEL SERVICIO</h2><p><b>Antecedentes.-</b> ${ph('antecedentes')}</p><p><b>Actuación del servicio.-</b> ${f(x.actserv, 'actuación del servicio')}</p><p><b>Conclusión.-</b> ${ph('conclusión')}</p>${cierre}`],
+  };
+  const d = DOCS[kind]; if (!d) return;
+  const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(d[0])}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:12pt;line-height:1.4}h2{text-align:center;font-size:13pt;margin:18pt 0 10pt}</style></head><body>${d[1]}</body></html>`;
+  const nm = (String(x.id || x.nrec || 'expediente').replace(/[^\w.-]+/g, '_') || 'expediente') + '-' + kind + '.doc';
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' })); a.download = nm; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  toast('Escrito descargado: ' + nm + '. Rellena lo amarillo entre corchetes.');
 }
 
 /* ---- avisos de duplicado (mismo ID o Nº recurso) ---- */

@@ -440,7 +440,7 @@ function renderDetail() {
   const d = $('#detail'), t = T(ui.sel);
   $('#app').classList.toggle('det', !!t);
   if (!t) { d.innerHTML = ''; return; }
-  const prog = !gcid() ? 'Configura Google Calendar en Ajustes' : t.gcalId ? 'En Google Calendar ✓' : t.due ? 'Pendiente de sincronizar' : 'Pon una fecha para enviarla a Calendar';
+  const prog = !gcid() ? 'Configura Google Calendar en Ajustes' : t.gcalId ? 'En Google Calendar ✓' : calDay(t) ? 'Pendiente de sincronizar' : 'Pon una fecha para enviarla a Calendar';
   const rv = t.repeat ? (t.repeat.unit === 'weekdays' ? 'weekdays' : t.repeat.n === 1 ? t.repeat.unit : 'custom') : '';
   d.innerHTML = `<button class="dclose" data-act="closeDet">✕</button><div style="clear:both"></div>
   ${typeof expForm === 'function' ? expForm(t) : ''}
@@ -452,7 +452,7 @@ function renderDetail() {
   <div class="dsec">
     <div class="drow ${t.reminder ? 'on' : ''}"><span class="ic">🔔</span><div class="grow"><input type="datetime-local" data-f="reminder" value="${esc(t.reminder)}">${t.reminder ? '' : '<span class="tmeta">Recordarme</span>'}</div>${t.reminder ? '<button class="x" data-act="clr" data-k="reminder">✕</button>' : ''}</div>
     <div class="drow ${t.due ? 'on' : ''}"><span class="ic">📅</span><div class="grow"><input type="date" data-f="due" value="${esc(t.due || '')}"><input type="time" data-f="time" value="${esc(t.time || '')}" ${t.due ? '' : 'disabled'} title="Hora (opcional)"></div>${t.due ? '<button class="x" data-act="clr" data-k="due">✕</button>' : ''}</div>
-    ${t.due ? `<div class="gcal">🗓️ ${esc(prog)}${t.gcalId ? ` · <a href="#" data-act="resync">Reenviar</a>` : gcid() ? ` · <a href="#" data-act="resync">Enviar ahora</a>` : ''}</div>` : ''}
+    ${calDay(t) ? `<div class="gcal">🗓️ ${esc(prog)}${t.gcalId ? ` · <a href="#" data-act="resync">Reenviar</a>` : gcid() ? ` · <a href="#" data-act="resync">Enviar ahora</a>` : ''}</div>` : ''}
     <div class="drow ${t.repeat ? 'on' : ''}"><span class="ic">🔁</span><div class="grow"><select data-f="repeat"><option value="">No se repite</option>
       ${[['day', 'Diariamente'], ['weekdays', 'Entre semana'], ['week', 'Semanalmente'], ['month', 'Mensualmente'], ['year', 'Anualmente'], ['custom', 'Personalizado…']].map(o => `<option value="${o[0]}" ${rv === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
       ${rv === 'custom' ? `Cada <input type="number" min="1" max="999" style="width:60px" data-f="repN" value="${t.repeat.n}"> <select data-f="repU">${[['day', 'días'], ['week', 'semanas'], ['month', 'meses'], ['year', 'años']].map(o => `<option value="${o[0]}" ${t.repeat.unit === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>` : ''}</div></div>
@@ -765,18 +765,20 @@ async function gApi(method, path, body, retry = true) {
   if (r.status === 204) return {};
   const j = await r.json().catch(() => ({})); if (!r.ok) { const er = new Error(j.error?.message || r.status); er.status = r.status; throw er; } return j;
 }
+const calDay = t => (t.exp && t.exp.plazo) || t.due; // expedientes: el plazo límite manda sobre la fecha de salida
 function eventBody(t) {
+  const d = calDay(t), pl = d !== t.due;
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const desc = [t.note, t.steps.length ? t.steps.map(s => (s.done ? '☑ ' : '☐ ') + s.t).join('\n') : '', t.assignees.length ? 'Personas: ' + t.assignees.map(a => nameOf(a.email)).join(', ') : '', `Lista: ${L(t.listId)?.name || ''}`].filter(Boolean).join('\n\n');
-  const ev = { summary: (t.done ? '✓ ' : '') + t.title, description: desc, extendedProperties: { private: { todoId: t.id } } };
-  if (t.time) { const s = new Date(`${t.due}T${t.time}:00`), e = new Date(s.getTime() + 30 * 60000); ev.start = { dateTime: `${t.due}T${t.time}:00`, timeZone: tz }; ev.end = { dateTime: localDT(e) + ':00', timeZone: tz }; }
-  else { ev.start = { date: days(t) ? t.start : t.due }; ev.end = { date: addDays(t.due, 1) }; }
+  const ev = { summary: (t.done ? '✓ ' : '') + (pl ? '⏰ Plazo: ' : '') + t.title, description: desc, extendedProperties: { private: { todoId: t.id } } };
+  if (t.time && !pl) { const s = new Date(`${t.due}T${t.time}:00`), e = new Date(s.getTime() + 30 * 60000); ev.start = { dateTime: `${t.due}T${t.time}:00`, timeZone: tz }; ev.end = { dateTime: localDT(e) + ':00', timeZone: tz }; }
+  else { ev.start = { date: days(t) && !pl ? t.start : d }; ev.end = { date: addDays(d, 1) }; }
   return ev;
 }
 async function gSyncTask(t, manual) {
   try {
     if (!gcid()) { if (manual) toast('Configura Google Calendar en Ajustes'); return; }
-    if (!t.due || !shouldSync(t)) { if (t.gcalId) { await gDeleteEvent(t.gcalId); t.gcalId = ''; save(); renderDetail(); renderMain(); } return; }
+    if (!calDay(t) || !shouldSync(t)) { if (t.gcalId) { await gDeleteEvent(t.gcalId); t.gcalId = ''; save(); renderDetail(); renderMain(); } return; }
     let r;
     if (t.gcalId) { try { r = await gApi('PUT', '/' + t.gcalId, eventBody(t)); } catch (e) { if (e.status === 404 || e.status === 410) r = await gApi('POST', '', eventBody(t)); else throw e; } }
     else r = await gApi('POST', '', eventBody(t));
@@ -793,7 +795,7 @@ function queueSync(id) {
 }
 $('#gConnect').onclick = async () => { try { await gGetToken(true); gStatus(); toast('Conectado a Google Calendar'); } catch (e) { toast('No se pudo conectar: ' + e.message); } };
 $('#gDisconnect').onclick = () => { if (gToken && window.google) google.accounts.oauth2.revoke(gToken, () => { }); gToken = null; S.settings.gConnected = false; save(); gStatus(); };
-$('#gSyncAll').onclick = async () => { let n = 0; for (const t of S.tasks.filter(x => x.due)) { await gSyncTask(t); n++; } toast(`Sincronizadas ${n} tareas`); };
+$('#gSyncAll').onclick = async () => { let n = 0; for (const t of S.tasks.filter(x => calDay(x))) { await gSyncTask(t); n++; } toast(`Sincronizadas ${n} tareas`); };
 
 /* ===== recordatorios ===== */
 function checkReminders() {
