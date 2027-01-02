@@ -36,7 +36,7 @@
     const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error); }));
     return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
   })();
-  const snapLite = () => ({ ...snap, tasks: Object.fromEntries(Object.entries(snap.tasks).map(([id, x]) => [id, { h: x.h, list: x.list }])) });
+  const snapLite = () => ({ ...snap, tasks: Object.fromEntries(Object.entries(snap.tasks).map(([id, x]) => [id, { h: x.h, list: x.list, u: x.u }])) });
   let idbOk = false, wrBusy = null, dirtyS = false, dirtySnap = false;
   const writeLocal = (withSnap) => {
     if (!idbOk) {
@@ -63,10 +63,11 @@
     renderSide(); renderMain(); if (!inDet) renderDetail();
     if (v) { const n = $('#addIn'); if (n) { n.value = v; if (had) n.focus(); } }
   }
-  function rebuildSnap() {
-    snap = emptySnap();
+  // o.keepTasks: descarga parcial (las marcas de las tareas sin cambios no se tocan). o.us: updated_at (ms) por tarea. o.full: momento de la última descarga completa.
+  function rebuildSnap(o = {}) {
+    const prev = snap; snap = emptySnap(); snap.full = o.full ?? prev.full;
     S.lists.forEach(l => { snap.lists[l.id] = { j: canon(listData(l)), owner: l.owner }; snap.members[l.id] = memberEmails(l); });
-    S.tasks.forEach(t => { snap.tasks[t.id] = tsnap(t); });
+    if (o.keepTasks) snap.tasks = prev.tasks; else S.tasks.forEach(t => { snap.tasks[t.id] = { ...tsnap(t), u: o.us?.[t.id] }; });
     snap.state = canon(stateObj());
   }
   function pending() {
@@ -96,8 +97,9 @@
       const notes = ch.map(t => changeNote(t, snap.tasks[t.id])).filter(Boolean);
       for (let i = 0; i < ch.length; i += 100) {
         const part = ch.slice(i, i + 100);
-        const { error } = await sb.from('tasks').upsert(part.map(t => ({ id: t.id, list_id: t.listId, data: sharedTask(t), updated_at: new Date().toISOString() })));
-        if (error) throw error; part.forEach(t => { snap.tasks[t.id] = tsnap(t); });
+        const ua = new Date().toISOString();
+        const { error } = await sb.from('tasks').upsert(part.map(t => ({ id: t.id, list_id: t.listId, data: sharedTask(t), updated_at: ua })));
+        if (error) throw error; part.forEach(t => { snap.tasks[t.id] = { ...tsnap(t), u: Date.parse(ua) }; });
       }
       const ids = new Set(S.tasks.map(t => t.id)), gone = Object.keys(snap.tasks).filter(id => !ids.has(id)), del = gone.filter(id => S.lists.some(l => l.id === snap.tasks[id].list));
       del.forEach(id => { const x = snap.tasks[id], o = x.j ? JSON.parse(x.j) : null; notes.push({ t: { id, listId: o ? o[0] : x.list }, text: o ? `borró: ${o[1].title}` : 'borró una tarea', type: 'del' }); });
@@ -120,21 +122,56 @@
   cloud.retryNow = async () => { clearTimeout(retry); clearTimeout(timer); setStatus('Sincronizando…'); try { await push(); await pull(); if (/^Sincroniz/.test(cloud.status) || cloud.status === 'Sincronizando…') setStatus('Sincronizado'); } catch (e) { cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus('Error al sincronizar'); } render(); };
 
   /* ---------- bajada ---------- */
-  async function fetchAll(table) {
+  async function fetchAll(table, cols = '*') {
     let out = [], from = 0;
-    for (;;) { const { data, error } = await sb.from(table).select('*').range(from, from + 999); if (error) throw error; out = out.concat(data); if (data.length < 1000) break; from += 1000; }
+    for (;;) { const { data, error } = await sb.from(table).select(cols).range(from, from + 999); if (error) throw error; out = out.concat(data); if (data.length < 1000) break; from += 1000; }
     return out;
   }
-  async function pull() {
-    const [Ls, Ms, Ts, U] = await Promise.all([fetchAll('lists'), fetchAll('list_members'), fetchAll('tasks'), sb.from('user_state').select('data').eq('user_id', cloud.meId).maybeSingle()]);
+  // Páginas en paralelo (el servidor devuelve como mucho 1000 filas por petición); si algo no cuadra, vuelve al método secuencial.
+  async function fetchPaged(table, cols, order) {
+    const q = (a, b, cnt) => { let x = sb.from(table).select(cols, cnt ? { count: 'exact' } : undefined); if (order) x = x.order(order); return x.range(a, b); };
+    const first = await q(0, 999, true); if (first.error) throw first.error;
+    let out = first.data; if (out.length < 1000) return out;
+    const n = first.count; if (n == null || n < out.length) return fetchAll(table, cols);
+    const pages = []; for (let f = 1000; f < n; f += 1000) pages.push(q(f, f + 999));
+    for (const r of await Promise.all(pages)) { if (r.error) throw r.error; out = out.concat(r.data); }
+    if (out.length !== n || (order && new Set(out.map(r => r[order])).size !== out.length)) return fetchAll(table, cols);
+    return out;
+  }
+  const FULL_EVERY = 6 * 3600e3; // descarga completa de respaldo cada 6 h (por si alguna fila cambió sin tocar updated_at)
+  async function pull(forceFull) {
+    const delta = !forceFull && snap.full && Date.now() - snap.full < FULL_EVERY && S.tasks.length > 0;
+    const [Ls, Ms, Ts, U] = await Promise.all([fetchAll('lists'), fetchAll('list_members'), delta ? fetchPaged('tasks', 'id,updated_at', 'id') : fetchPaged('tasks', '*', 'id'), sb.from('user_state').select('data').eq('user_id', cloud.meId).maybeSingle()]);
     if (U.error) throw U.error;
     const st = U.data?.data || {}, prefs = st.prefs || {};
+    let us = null, rows = null;
+    if (delta) {
+      const changed = Ts.filter(r => snap.tasks[r.id]?.u !== Date.parse(r.updated_at)).map(r => r.id), chunks = [];
+      for (let i = 0; i < changed.length; i += 40) chunks.push(changed.slice(i, i + 40));
+      const rs = await Promise.all(chunks.map(c => sb.from('tasks').select('*').in('id', c)));
+      rs.forEach(r => { if (r.error) throw r.error; });
+      rows = new Map(rs.flatMap(r => r.data).map(r => [r.id, r]));
+    }
     Ls.sort((a, b) => (b.data.inbox ? 1 : 0) - (a.data.inbox ? 1 : 0) || (a.created_at || '').localeCompare(b.created_at || ''));
     S.lists = Ls.map(r => ({ ...r.data, id: r.id, owner: r.owner, ownerEmail: r.owner_email, members: [{ email: r.owner_email, role: 'owner' }, ...Ms.filter(m => m.list_id === r.id).map(m => ({ email: m.email, role: 'member' }))] }));
-    S.tasks = Ts.map(r => normTask({ ...r.data, id: r.id, listId: r.list_id, ...(prefs[r.id] || {}) }));
+    if (delta) {
+      const local = new Map(S.tasks.map(t => [t.id, t])), out = [], ids = new Set();
+      for (const r of Ts) {
+        const row = rows.get(r.id), t = local.get(r.id); if (!row && !t) continue;
+        const base = row ? { ...row.data, id: row.id, listId: row.list_id } : { ...sharedTask(t), id: t.id, listId: t.listId };
+        out.push(normTask({ ...base, ...(prefs[r.id] || {}) })); ids.add(r.id);
+        if (row) snap.tasks[r.id] = { ...tsnap(out[out.length - 1]), u: Date.parse(row.updated_at) };
+      }
+      Object.keys(snap.tasks).forEach(id => { if (!ids.has(id)) delete snap.tasks[id]; });
+      S.tasks = out;
+    } else {
+      S.tasks = Ts.map(r => normTask({ ...r.data, id: r.id, listId: r.list_id, ...(prefs[r.id] || {}) }));
+      us = Object.fromEntries(Ts.map(r => [r.id, Date.parse(r.updated_at)]));
+    }
     if (st.templates) S.templates = st.templates;
     if (st.settings) Object.keys(st.settings).forEach(k => { if (st.settings[k] !== undefined && st.settings[k] !== null) S.settings[k] = st.settings[k]; });
-    rebuildSnap(); persistLocal();
+    if (delta) rebuildSnap({ keepTasks: true }); else rebuildSnap({ us, full: Date.now() });
+    persistLocal(); cloud.lastPull = { delta: !!delta, tareas: Ts.length, bajadas: delta ? rows.size : Ts.length, at: Date.now() };
   }
   function pullSoon() {
     clearTimeout(pullT);
@@ -177,7 +214,7 @@
     if (old) PERSONAL.forEach(k => { if (old[k] !== undefined) nt[k] = old[k]; });
     if (old && taskJson(old) === taskJson(nt)) return;
     if (old) S.tasks[S.tasks.indexOf(old)] = nt; else S.tasks.push(nt);
-    snap.tasks[nt.id] = tsnap(nt); persistLocal(); refresh();
+    snap.tasks[nt.id] = { ...tsnap(nt), u: r.updated_at ? Date.parse(r.updated_at) : undefined }; persistLocal(); refresh();
     if (S.settings.gConnected && typeof queueSync === 'function') queueSync(nt.id);
   }
   function onList(p) {
@@ -310,5 +347,5 @@
     sb.auth.onAuthStateChange((ev, sess) => { if (sess && !started) start(sess); });
     const { data } = await sb.auth.getSession(); if (data?.session) start(data.session);
   });
-  cloud._test = { push, pull, pending, get snap() { return snap; }, start };
+  cloud._test = { push, pull, fetchPaged, pending, get snap() { return snap; }, start };
 })();
