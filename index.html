@@ -110,13 +110,15 @@
     <li>Añade <b>Repetir con cada</b>, con <b>Texto dividido</b>.</li>
     <li>Dentro del bucle, añade otra vez <b>Dividir texto</b>: texto <b>Elemento repetido</b>, separador <b>Personalizado</b> y escribe <b>|</b></li>
     <li>Añade <b>Obtener elemento de la lista</b>: <b>Primer elemento</b> de ese último <b>Texto dividido</b>. Esto es el título.</li>
-    <li>Añade <b>Obtener elemento de la lista</b>: <b>Elemento en el índice 2</b> del mismo <b>Texto dividido</b>.</li>
+    <li>Añade <b>Obtener elemento de la lista</b>: <b>Elemento en el índice 2</b> del mismo <b>Texto dividido</b>. Esto es la fecha.</li>
+    <li>Añade <b>Obtener elemento de la lista</b>: <b>Elemento en el índice 3</b> del mismo <b>Texto dividido</b>. Esto son las notas (lista, dirección, comentario, nota, pasos…).</li>
     <li>Añade <b>Obtener fechas de la entrada</b> con el elemento del paso 5.</li>
     <li>Añade <b>Si</b>: <b>Fechas</b> <b>tiene algún valor</b>.</li>
-    <li>Dentro de «Si»: <b>Añadir recordatorio nuevo</b>. Título: el elemento del paso 4. Activa <b>Alerta</b> y pon <b>Fechas</b>.</li>
-    <li>En «De lo contrario»: <b>Añadir recordatorio nuevo</b> con el elemento del paso 4, sin alerta.</li>
+    <li>Dentro de «Si»: <b>Añadir recordatorio nuevo</b>. Título: el elemento del paso 4. <b>Notas</b>: el elemento del paso 6. Activa <b>Alerta</b> y pon <b>Fechas</b>.</li>
+    <li>En «De lo contrario»: <b>Añadir recordatorio nuevo</b> con el título del paso 4 y <b>Notas</b> del paso 6, sin alerta.</li>
     <li>Si Atajos pregunta qué recibe el atajo, elige <b>Texto</b>.</li>
   </ol>
+  <p class="hint">Si ya tenías el atajo, solo añade el paso 6 y el campo <b>Notas</b> en los dos «Añadir recordatorio nuevo». Sin eso sigue funcionando, pero sin notas. El nombre de la lista va siempre al principio del título entre corchetes.</p>
   <p class="hint">Luego, en Mis Tareas del iPhone: Ajustes → <b>Enviar a Recordatorios</b>. Solo se envían las tareas pendientes con fecha que no se habían enviado.</p>
   <div class="dlgBtns"><button class="primary" data-act="closeDlg">Cerrar</button></div>
 </dialog>

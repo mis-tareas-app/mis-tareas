@@ -66,8 +66,13 @@ const IOS_SHORTCUT = 'Mis Tareas';
 function iosLine(t) {
   const when = t.reminder ? t.reminder.replace('T', ' ') : t.due ? `${t.due} ${t.time || '09:00'}` : '';
   const l = L(t.listId), u = (t.urg || l?.urg || 0), clean = x => String(x || '').replace(/[|\r\n]+/g, ' / ').trim();
-  const extra = [l && !l.inbox ? l.name.replace(/^[^\p{L}\p{N}]+/u, '') : '', l?.dir ? dirShort(l.dir) : '', t.coordinator ? 'Coord: ' + nameOf(t.coordinator) : '', t.wait ? 'En espera de ' + t.wait : '', t.cmt ? '📝 ' + t.cmt : ''].map(clean).filter(Boolean);
-  return `${u > 1 ? (u > 2 ? '🔴 ' : '🟠 ') : ''}${clean(t.title)}${extra.length ? ' · ' + extra.join(' · ') : ''}|${when}`;
+  const ln = l && !l.inbox ? l.name.replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 26) : '', x = t.exp || {}, ps = t.steps || [];
+  const notes = [ln && 'Lista: ' + ln, l?.dir && 'Dirección: ' + dirShort(l.dir), x.estado && 'Estado: ' + x.estado, x.plazo && 'Plazo: ' + fmtDate(x.plazo), x.proxima && 'Próxima acción: ' + x.proxima,
+    t.coordinator && 'Coordinación: ' + nameOf(t.coordinator), (t.assignees || []).length && 'Personas: ' + t.assignees.map(a => nameOf(a.email)).join(', '),
+    t.wait && 'En espera de ' + t.wait + (t.waitSince ? ' (' + dayDiff(today(), t.waitSince) + ' d)' : ''), t.cmt && 'Comentario: ' + t.cmt, t.note && 'Nota: ' + t.note,
+    ps.length && `Pasos ${ps.filter(p => p.done).length}/${ps.length}`, (t.tags || []).length && 'Temática: ' + t.tags.join(', '), 'Abrir: https://mis-tareas-app.github.io/mis-tareas/'].map(clean).filter(Boolean).join(' · ').slice(0, 900);
+  const pre = `${t.important ? '⭐ ' : ''}${u > 1 ? (u > 2 ? '🔴 ' : '🟠 ') : ''}${ln ? '[' + ln + '] ' : ''}`;
+  return `${pre}${clean(t.title)}|${when}|${notes}`;
 }
 function iosSend(all) {
   const ts = S.tasks.filter(t => !t.done && (t.due || t.reminder) && (all || !t.iosSent));
