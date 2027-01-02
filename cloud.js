@@ -20,12 +20,21 @@
   const sharedTask = t => { const d = { ...t }; PERSONAL.concat(['id', 'listId']).forEach(k => delete d[k]); return d; };
   const personal = t => { const p = {}; PERSONAL.forEach(k => { if (t[k]) p[k] = t[k]; }); return p; };
   const taskJson = t => canon([t.listId, sharedTask(t)]);
+  // Hash corto (cyrb53) para detectar cambios sin guardar el JSON completo de cada tarea en localStorage.
+  const hsh = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36); };
+  const tsnap = t => { const j = taskJson(t); return { h: hsh(j), j, list: t.listId }; };
+  const tdiff = t => snap.tasks[t.id]?.h !== hsh(taskJson(t));
   const stateObj = () => ({
     prefs: Object.fromEntries(S.tasks.map(t => [t.id, personal(t)]).filter(([, p]) => Object.keys(p).length)),
     templates: S.templates, settings: Object.fromEntries(STATE_SET.map(k => [k, S.settings[k]])),
   });
   const blank = () => ({ lists: [], tasks: [], templates: [], settings: fresh().settings });
-  const persistLocal = () => { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY + '.snap', JSON.stringify(snap)); };
+  const persistLocal = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(S));
+      localStorage.setItem(KEY + '.snap', JSON.stringify({ ...snap, tasks: Object.fromEntries(Object.entries(snap.tasks).map(([id, x]) => [id, { h: x.h, list: x.list }])) }));
+    } catch (e) { console.warn('persistLocal', e); cloud.lastErr = 'Almacenamiento local lleno: ' + (e && e.message || e); }
+  };
   function setStatus(s) { cloud.status = s; if (typeof renderSide === 'function') renderSide(); }
   function refresh() {
     const ai = $('#addIn'), v = ai?.value, had = document.activeElement === ai, inDet = document.activeElement?.closest?.('#detail');
@@ -35,12 +44,12 @@
   function rebuildSnap() {
     snap = emptySnap();
     S.lists.forEach(l => { snap.lists[l.id] = { j: canon(listData(l)), owner: l.owner }; snap.members[l.id] = memberEmails(l); });
-    S.tasks.forEach(t => { snap.tasks[t.id] = { j: taskJson(t), list: t.listId }; });
+    S.tasks.forEach(t => { snap.tasks[t.id] = tsnap(t); });
     snap.state = canon(stateObj());
   }
   function pending() {
     const ids = new Set(S.tasks.map(t => t.id));
-    return S.tasks.some(t => snap.tasks[t.id]?.j !== taskJson(t)) || Object.keys(snap.tasks).some(id => !ids.has(id)) ||
+    return S.tasks.some(tdiff) || Object.keys(snap.tasks).some(id => !ids.has(id)) ||
       S.lists.some(l => snap.lists[l.id]?.j !== canon(listData(l)) || canon(snap.members[l.id] || []) !== canon(memberEmails(l))) ||
       Object.keys(snap.lists).some(id => !S.lists.some(l => l.id === id)) || (!!snap.state && snap.state !== canon(stateObj()));
   }
@@ -61,15 +70,15 @@
         if (del.length) { const { error } = await sb.from('list_members').delete().eq('list_id', l.id).in('email', del); if (error) throw error; }
         snap.members[l.id] = want;
       }
-      const ch = S.tasks.filter(t => snap.tasks[t.id]?.j !== taskJson(t));
+      const ch = S.tasks.filter(tdiff);
       const notes = ch.map(t => changeNote(t, snap.tasks[t.id])).filter(Boolean);
       for (let i = 0; i < ch.length; i += 100) {
         const part = ch.slice(i, i + 100);
         const { error } = await sb.from('tasks').upsert(part.map(t => ({ id: t.id, list_id: t.listId, data: sharedTask(t), updated_at: new Date().toISOString() })));
-        if (error) throw error; part.forEach(t => { snap.tasks[t.id] = { j: taskJson(t), list: t.listId }; });
+        if (error) throw error; part.forEach(t => { snap.tasks[t.id] = tsnap(t); });
       }
       const ids = new Set(S.tasks.map(t => t.id)), gone = Object.keys(snap.tasks).filter(id => !ids.has(id)), del = gone.filter(id => S.lists.some(l => l.id === snap.tasks[id].list));
-      del.forEach(id => { const o = JSON.parse(snap.tasks[id].j); notes.push({ t: { id, listId: o[0] }, text: `borró: ${o[1].title}`, type: 'del' }); });
+      del.forEach(id => { const x = snap.tasks[id], o = x.j ? JSON.parse(x.j) : null; notes.push({ t: { id, listId: o ? o[0] : x.list }, text: o ? `borró: ${o[1].title}` : 'borró una tarea', type: 'del' }); });
       if (del.length) { const { error } = await sb.from('tasks').delete().in('id', del); if (error) throw error; }
       sendChanges(notes);
       gone.forEach(id => delete snap.tasks[id]);
@@ -85,7 +94,7 @@
   }
   const schedulePush = () => { if (!started) return; clearTimeout(timer); timer = setTimeout(push, 700); };
   cloud.onSave = schedulePush;
-  cloud.pending = () => S.tasks.filter(t => snap.tasks[t.id]?.j !== taskJson(t)).length + Object.keys(snap.tasks).filter(id => !S.tasks.some(t => t.id === id)).length;
+  cloud.pending = () => S.tasks.filter(tdiff).length + Object.keys(snap.tasks).filter(id => !S.tasks.some(t => t.id === id)).length;
   cloud.retryNow = async () => { clearTimeout(retry); clearTimeout(timer); setStatus('Sincronizando…'); try { await push(); await pull(); if (/^Sincroniz/.test(cloud.status) || cloud.status === 'Sincronizando…') setStatus('Sincronizado'); } catch (e) { cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus('Error al sincronizar'); } render(); };
 
   /* ---------- bajada ---------- */
@@ -146,7 +155,7 @@
     if (old) PERSONAL.forEach(k => { if (old[k] !== undefined) nt[k] = old[k]; });
     if (old && taskJson(old) === taskJson(nt)) return;
     if (old) S.tasks[S.tasks.indexOf(old)] = nt; else S.tasks.push(nt);
-    snap.tasks[nt.id] = { j: taskJson(nt), list: nt.listId }; persistLocal(); refresh();
+    snap.tasks[nt.id] = tsnap(nt); persistLocal(); refresh();
     if (S.settings.gConnected && typeof queueSync === 'function') queueSync(nt.id);
   }
   function onList(p) {
@@ -197,6 +206,7 @@
     let text;
     if (!old) { if (t.createdBy !== cloud.me || Date.now() - t.created > 600000) return null; text = `creó: ${t.title}`; }
     else {
+      if (!old.j) { lastNote[t.id] = Date.now(); return { t, text: `editó: ${t.title}`, type: 'change' }; }
       const [ol, o] = JSON.parse(old.j), w = [];
       if (o.done && !t.done) w.push('la reabrió');
       if ((o.wait || '') !== t.wait) w.push(t.wait ? `la dejó en espera de ${t.wait}` : 'la sacó de espera');
@@ -250,9 +260,10 @@
     try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch { S = blank(); }
     S.settings = Object.assign(fresh().settings, S.settings); S.templates ||= []; (S.tasks ||= []).forEach(normTask); S.lists ||= [];
     try { snap = JSON.parse(localStorage.getItem(KEY + '.snap')) || emptySnap(); } catch { snap = emptySnap(); }
+    Object.values(snap.tasks || {}).forEach(x => { if (x.j && !x.h) { x.h = hsh(x.j); delete x.j; } });
     started = true; document.documentElement.classList.remove('needauth'); setStatus('Sincronizando…'); render();
     // Protección: si los datos locales parecen viejos (sin copia de referencia, o con muchísimas diferencias), NO se suben: se bajan los de la nube.
-    const nT = S.tasks.length, difT = S.tasks.filter(t => snap.tasks[t.id]?.j !== taskJson(t)).length, stale = !Object.keys(snap.tasks).length && !Object.keys(snap.lists).length || (nT > 50 && difT > 100 && difT > nT * .2);
+    const nT = S.tasks.length, difT = S.tasks.filter(tdiff).length, stale = !Object.keys(snap.tasks).length && !Object.keys(snap.lists).length || (nT > 50 && difT > 100 && difT > nT * .2);
     if (stale && nT) console.warn('Datos locales antiguos: no se suben, se bajan los de la nube', { nT, difT });
     try { if (!stale) await push(); await pull(); if (!S.lists.length) await firstRun(); setStatus('Sincronizado'); }
     catch (e) { console.warn('start', e); cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus(navigator.onLine === false ? 'Sin conexión' : 'Error al sincronizar'); setTimeout(async () => { try { await push(); await pull(); setStatus('Sincronizado'); render(); } catch (e2) { cloud.lastErr = (e2 && (e2.message || e2.code)) || String(e2); } }, 10000); }
