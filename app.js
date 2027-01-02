@@ -55,7 +55,7 @@ let S;
 try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { S = fresh(); }
 function normTask(t) { t.tags ||= []; t.assignees ||= []; t.coordinator ||= ''; t.createdBy ||= ''; t.timeLog ||= []; t.timer ||= null; t.estimate ||= 0; t.start ||= ''; t.pct ||= 0; t.wait ||= ''; t.waitSince ||= ''; t.sec ||= ''; return t; }
 S.settings = Object.assign(fresh().settings, S.settings); S.templates ||= []; (S.tasks ||= []).forEach(normTask);
-const save = () => { localStorage.setItem(KEY, JSON.stringify(S)); cloud.onSave?.(); };
+const save = () => { if (cloud.writeS) cloud.writeS(); else localStorage.setItem(KEY, JSON.stringify(S)); cloud.onSave?.(); };
 const gcid = () => S.settings.clientId || window.TODO_CONFIG?.googleClientId || '';
 const inboxId = () => (S.lists.find(l => l.inbox) || S.lists[0] || {}).id;
 const ME = () => cloud.me || 'yo';

@@ -29,12 +29,34 @@
     templates: S.templates, settings: Object.fromEntries(STATE_SET.map(k => [k, S.settings[k]])),
   });
   const blank = () => ({ lists: [], tasks: [], templates: [], settings: fresh().settings });
-  const persistLocal = () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(S));
-      localStorage.setItem(KEY + '.snap', JSON.stringify({ ...snap, tasks: Object.fromEntries(Object.entries(snap.tasks).map(([id, x]) => [id, { h: x.h, list: x.list }])) }));
-    } catch (e) { console.warn('persistLocal', e); cloud.lastErr = 'Almacenamiento local lleno: ' + (e && e.message || e); }
+  /* Copia local en IndexedDB (sin el límite de ~5 MB de localStorage). Escritura inmediata y agrupada; si IndexedDB no está, cae a localStorage. */
+  const IDB = (() => {
+    let dbp;
+    const open = () => dbp ||= new Promise((res, rej) => { const r = indexedDB.open('mis-tareas', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+    const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = t.onabort = () => rej(t.error); }));
+    return { get: k => tx('readonly', s => s.get(k)), set: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+  })();
+  const snapLite = () => ({ ...snap, tasks: Object.fromEntries(Object.entries(snap.tasks).map(([id, x]) => [id, { h: x.h, list: x.list }])) });
+  let idbOk = false, wrBusy = null, dirtyS = false, dirtySnap = false;
+  const writeLocal = (withSnap) => {
+    if (!idbOk) {
+      try { localStorage.setItem(KEY, JSON.stringify(S)); if (withSnap) localStorage.setItem(KEY + '.snap', JSON.stringify(snapLite())); }
+      catch (e) { console.warn('persistLocal', e); cloud.lastErr = 'Almacenamiento local lleno: ' + (e && e.message || e); }
+      return Promise.resolve();
+    }
+    dirtyS = true; if (withSnap) dirtySnap = true;
+    if (wrBusy) return wrBusy;
+    return wrBusy = (async () => {
+      while (dirtyS || dirtySnap) {
+        const ws = dirtyS, wn = dirtySnap; dirtyS = dirtySnap = false;
+        try { if (ws) await IDB.set(KEY, JSON.stringify(S)); if (wn) await IDB.set(KEY + '.snap', JSON.stringify(snapLite())); }
+        catch (e) { console.warn('idb', e); cloud.lastErr = 'Almacenamiento local: ' + (e && e.message || e); idbOk = false; let ok = false; try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY + '.snap', JSON.stringify(snapLite())); ok = true; } catch { /* sin espacio */ } if (ok) { IDB.del(KEY).catch(() => { }); IDB.del(KEY + '.snap').catch(() => { }); } }
+      }
+      wrBusy = null;
+    })();
   };
+  const persistLocal = () => writeLocal(true);
+  cloud.writeS = () => writeLocal(false);
   function setStatus(s) { cloud.status = s; if (typeof renderSide === 'function') renderSide(); }
   function refresh() {
     const ai = $('#addIn'), v = ai?.value, had = document.activeElement === ai, inDet = document.activeElement?.closest?.('#detail');
@@ -257,9 +279,12 @@
   async function start(session) {
     if (started || starting) return; starting = true;
     cloud.me = session.user.email.toLowerCase(); cloud.meId = session.user.id; KEY = 'todo.cloud.' + cloud.meId;
-    try { S = JSON.parse(localStorage.getItem(KEY)) || blank(); } catch { S = blank(); }
+    let rawS = null, rawSnap = null, fromLS = false;
+    try { rawS = await IDB.get(KEY); rawSnap = await IDB.get(KEY + '.snap'); idbOk = true; navigator.storage?.persist?.(); } catch (e) { console.warn('idb no disponible', e); idbOk = false; }
+    if (rawS == null) { rawS = localStorage.getItem(KEY); if (rawSnap == null) rawSnap = localStorage.getItem(KEY + '.snap'); fromLS = rawS != null; }
+    try { S = JSON.parse(rawS) || blank(); } catch { S = blank(); }
     S.settings = Object.assign(fresh().settings, S.settings); S.templates ||= []; (S.tasks ||= []).forEach(normTask); S.lists ||= [];
-    try { snap = JSON.parse(localStorage.getItem(KEY + '.snap')) || emptySnap(); } catch { snap = emptySnap(); }
+    try { snap = JSON.parse(rawSnap) || emptySnap(); } catch { snap = emptySnap(); }
     Object.values(snap.tasks || {}).forEach(x => { if (x.j && !x.h) { x.h = hsh(x.j); delete x.j; } });
     started = true; document.documentElement.classList.remove('needauth'); setStatus('Sincronizando…'); render();
     // Protección: si los datos locales parecen viejos (sin copia de referencia, o con muchísimas diferencias), NO se suben: se bajan los de la nube.
@@ -268,6 +293,12 @@
     try { if (!stale) await push(); await pull(); if (!S.lists.length) await firstRun(); setStatus('Sincronizado'); }
     catch (e) { console.warn('start', e); cloud.lastErr = (e && (e.message || e.code)) || String(e); setStatus(navigator.onLine === false ? 'Sin conexión' : 'Error al sincronizar'); setTimeout(async () => { try { await push(); await pull(); setStatus('Sincronizado'); render(); } catch (e2) { cloud.lastErr = (e2 && (e2.message || e2.code)) || String(e2); } }, 10000); }
     subscribe(); loadNotifs(); render();
+    if (idbOk) {
+      try {
+        await persistLocal(); const chk = JSON.parse(await IDB.get(KEY) || 'null');
+        if (chk && Array.isArray(chk.tasks) && chk.tasks.length === S.tasks.length && localStorage.getItem(KEY) != null) { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.snap'); console.info('Copia local migrada a IndexedDB' + (fromLS ? '' : ' (localStorage limpiado)')); }
+      } catch (e) { console.warn('migración idb', e); }
+    }
   }
   window.addEventListener('DOMContentLoaded', async () => {
     $('#authGoogle').onclick = () => sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });

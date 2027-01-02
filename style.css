@@ -817,7 +817,7 @@ html[data-style=calm] .task{border:1px solid var(--line);box-shadow:none;border-
 html[data-style=calm] .task:hover{background:var(--hover);transform:none}
 html[data-style=calm] .ttitle{font-weight:450;line-height:1.45}
 html[data-style=calm] .tmeta{margin-top:3px;opacity:.9}
-html[data-style=calm] .dirc,html[data-style=calm] .dirc.lt{background:transparent;color:var(--mut);border:1px solid var(--line);border-left:3px solid var(--dc);font-weight:500}
+html[data-style=calm] .dirc,html[data-style=calm] .dirc.lt{background:transparent;color:var(--mut);border:1px solid var(--line);border-left:3px solid var(--dc);border-radius:4px;font-weight:500}
 html[data-style=calm] .grp{background:transparent!important;border-color:var(--line)!important}
 html[data-style=calm] .fcard,html[data-style=calm] .excard{background:var(--card)!important;border:1px solid var(--line);box-shadow:none;border-radius:14px}
 html[data-style=calm] .fcard.hasdir{border-left:3px solid var(--dc)}
